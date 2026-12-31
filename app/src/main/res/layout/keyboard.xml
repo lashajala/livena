@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/keyboard"
+    android:orientation="vertical">
+
+    <!-- One line: the words while they are heard, else what the keyboard is doing. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:minHeight="26dp"
+        android:paddingHorizontal="20dp">
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:autoSizeMaxTextSize="15sp"
+            android:autoSizeMinTextSize="10sp"
+            android:autoSizeStepGranularity="0.5sp"
+            android:autoSizeTextType="uniform"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/ink_soft" />
+
+        <TextView
+            android:id="@+id/text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/ink"
+            android:textSize="17sp" />
+    </FrameLayout>
+
+    <!-- The record button is in the middle of the keyboard, not of the room the keys leave. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="70dp"
+        android:layout_marginBottom="6dp"
+        android:paddingHorizontal="12dp">
+
+        <ImageButton
+            android:id="@+id/back"
+            style="@style/Key"
+            android:layout_gravity="start|center_vertical"
+            android:contentDescription="@string/key_back"
+            android:src="@drawable/ic_keyboard" />
+
+        <View
+            android:id="@+id/mic_halo"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:layout_gravity="center"
+            android:background="@drawable/halo"
+            android:visibility="invisible" />
+
+        <ImageButton
+            android:id="@+id/mic"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_gravity="center"
+            android:background="@drawable/round_brand"
+            android:padding="16dp"
+            android:scaleType="fitCenter"
+            android:tint="@color/on_button" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical">
+
+            <ImageButton
+                android:id="@+id/delete"
+                style="@style/Key"
+                android:contentDescription="@string/key_delete"
+                android:src="@drawable/ic_delete" />
+
+            <ImageButton
+                android:id="@+id/enter"
+                style="@style/Key"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/key_enter"
+                android:src="@drawable/ic_enter" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

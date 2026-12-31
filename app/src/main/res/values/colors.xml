@@ -1,0 +1,27 @@
+<resources>
+    <color name="ground">#F7F9FB</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="outline">#D9DEE8</color>
+    <color name="ink">#171D26</color>
+    <color name="ink_soft">#5A6372</color>
+    <color name="brand">#1557C0</color>
+    <color name="on_brand">#FFFFFF</color>
+    <color name="brand_soft">#E0E9F7</color>
+    <!-- While the microphone is on, or Listen is. The same red in both themes. -->
+    <color name="record">#D32F2F</color>
+    <color name="record_soft">#3DD32F2F</color>
+    <color name="done">#2E7D4F</color>
+    <!-- The card over other apps is dark in both themes. -->
+    <!-- 85 % solid: what is behind shows a little, and the text stays easy to read over a chat. -->
+    <color name="card_ground">#D9161A22</color>
+    <color name="card_ink">#FFFFFF</color>
+    <color name="card_soft">#C2C9D6</color>
+    <color name="live">#FF3B47</color>
+    <color name="live_ink">#FF8A90</color>
+    <color name="ready">#7FD6A0</color>
+    <color name="icon_ground">#1557C0</color>
+    <color name="icon_shadow">#0C3578</color>
+    <color name="keyboard_ground">#E3E8F1</color>
+    <color name="keyboard_edge">#BCC6D6</color>
+    <color name="key">#FFFFFF</color>
+</resources>

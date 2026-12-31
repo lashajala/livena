@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/screen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:focusableInTouchMode="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:text="Livena"
+                android:textColor="@color/ink"
+                android:textSize="32sp" />
+
+            <TextView
+                android:id="@+id/language"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:background="@drawable/pill_small"
+                android:contentDescription="@string/other_language"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:maxLines="1"
+                android:minWidth="40dp"
+                android:paddingHorizontal="10dp"
+                android:text="@string/other_language_short"
+                android:textColor="@color/ink"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:lineSpacingMultiplier="1.15"
+            android:textColor="@color/ink_soft"
+            android:textSize="17sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/tabs"
+            android:padding="4dp">
+
+            <TextView
+                android:id="@+id/tab_listen"
+                style="@style/Tab"
+                android:text="@string/tab_listen" />
+
+            <TextView
+                android:id="@+id/tab_dictate"
+                style="@style/Tab"
+                android:text="@string/tab_dictate" />
+
+            <TextView
+                android:id="@+id/tab_keyboard"
+                style="@style/Tab"
+                android:text="@string/tab_keyboard" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/steps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical" />
+
+        <LinearLayout
+            android:id="@+id/ready"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="32dp">
+
+            <FrameLayout
+                android:layout_width="232dp"
+                android:layout_height="232dp">
+
+                <View
+                    android:id="@+id/halo"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/halo" />
+
+                <ImageButton
+                    android:id="@+id/toggle"
+                    android:layout_width="168dp"
+                    android:layout_height="168dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/round_brand"
+                    android:padding="44dp"
+                    android:scaleType="fitCenter"
+                    android:tint="@color/on_button" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/toggle_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/ink"
+                android:textSize="20sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/dictate"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="20dp"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <EditText
+                android:id="@+id/dictated"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/panel"
+                android:gravity="top"
+                android:hint="@string/dictated_hint"
+                android:inputType="textMultiLine|textCapSentences"
+                android:lineSpacingMultiplier="1.2"
+                android:minHeight="180dp"
+                android:padding="20dp"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/ink_soft"
+                android:textSize="19sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
+
+                <ImageButton
+                    android:id="@+id/dictate_copy"
+                    style="@style/IconAction"
+                    android:contentDescription="@string/copy"
+                    android:src="@drawable/ic_copy"
+                    android:tooltipText="@string/copy" />
+
+                <ImageButton
+                    android:id="@+id/dictate_share"
+                    style="@style/IconAction"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/share"
+                    android:src="@drawable/ic_share"
+                    android:tooltipText="@string/share" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/dictate_clear"
+                    style="@style/IconAction"
+                    android:contentDescription="@string/clear"
+                    android:src="@drawable/ic_clear"
+                    android:tooltipText="@string/clear" />
+
+                <!-- Takes the place of Clear until there are new words. -->
+                <TextView
+                    android:id="@+id/dictate_undo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:background="@drawable/pill_soft"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingHorizontal="20dp"
+                    android:text="@string/undo"
+                    android:textColor="@color/ink"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="120dp"
+                android:layout_height="120dp"
+                android:layout_marginTop="12dp">
+
+                <View
+                    android:id="@+id/mic_halo"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/halo"
+                    android:visibility="invisible" />
+
+                <ImageButton
+                    android:id="@+id/mic"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/round_brand"
+                    android:padding="26dp"
+                    android:scaleType="fitCenter"
+                    android:tint="@color/on_button" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/mic_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="0dp"
+                android:layout_marginBottom="20dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:textColor="@color/ink"
+                android:textSize="17sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/keyboard"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="20dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/how"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/panel"
+                android:lineSpacingMultiplier="1.25"
+                android:padding="20dp"
+                android:textColor="@color/ink"
+                android:textSize="17sp" />
+
+            <EditText
+                android:id="@+id/try_it"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/panel"
+                android:hint="@string/try_it"
+                android:inputType="textMultiLine|textCapSentences"
+                android:minHeight="96dp"
+                android:gravity="top"
+                android:padding="20dp"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/ink_soft"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/choose"
+                style="@style/PageAction"
+                android:layout_width="match_parent"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="20dp"
+                android:layout_weight="0"
+                android:text="@string/choose_keyboard" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/footer"
+            android:layout_marginTop="20dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.15"
+            android:textColor="@color/ink_soft"
+            android:textSize="14sp" />
+    </LinearLayout>
+</ScrollView>

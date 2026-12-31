@@ -1,0 +1,15 @@
+Livena for Windows contains the libraries below, unchanged. Their licenses follow, each with the libraries that are under it.
+The source of every one is at the address next to it, and at https://crates.io/crates/NAME/VERSION. That is also where to
+get the source of those under the Mozilla Public License 2.0.
+
+{{#each licenses}}
+================================================================================
+{{{name}}}
+
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}} {{#if crate.repository}}{{{crate.repository}}}{{else}}https://crates.io/crates/{{{crate.name}}}{{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

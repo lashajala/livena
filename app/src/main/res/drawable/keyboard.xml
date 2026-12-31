@@ -1,0 +1,5 @@
+<!-- Lighter than the app behind it, with a thin edge at the top, so it is clear where the keyboard starts. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="@color/keyboard_edge" /><corners android:topLeftRadius="22dp" android:topRightRadius="22dp" /></shape></item>
+    <item android:top="1.5dp"><shape><solid android:color="@color/keyboard_ground" /><corners android:topLeftRadius="21dp" android:topRightRadius="21dp" /></shape></item>
+</layer-list>

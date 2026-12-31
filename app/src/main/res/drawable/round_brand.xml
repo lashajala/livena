@@ -1,0 +1,9 @@
+<!-- Activated: recording. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#40FFFFFF">
+    <item>
+        <selector android:enterFadeDuration="250" android:exitFadeDuration="250">
+            <item android:state_activated="true"><shape android:shape="oval"><solid android:color="@color/record" /></shape></item>
+            <item><shape android:shape="oval"><solid android:color="@color/brand" /></shape></item>
+        </selector>
+    </item>
+</ripple>

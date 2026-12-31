@@ -1,0 +1,56 @@
+/* The two windows on top of other programs: dark in both themes, 85 % solid. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body { font: 16px/22px "Segoe UI Variable Text", "Segoe UI", "Noto Sans Georgian", sans-serif; color: #FFF; user-select: none; cursor: default; }
+p { margin: 0; }
+svg { display: block; flex: none; pointer-events: none; }
+.line { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+section { background: rgba(22, 26, 34, .85); border: 3px solid transparent; background-clip: border-box; }
+section.live { border-color: #FF3B47; background-clip: padding-box; }
+
+/* Drag an edge or a corner to resize. */
+#edges i { position: fixed; z-index: 1; }
+#edges [data-edge="n"], #edges [data-edge="s"] { left: 0; right: 0; height: 7px; cursor: ns-resize; }
+#edges [data-edge="e"], #edges [data-edge="w"] { top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+#edges [data-edge^="n"] { top: 0; }
+#edges [data-edge^="s"] { bottom: 0; }
+#edges [data-edge$="e"] { right: 0; }
+#edges [data-edge$="w"] { left: 0; }
+#edges [data-edge="ne"], #edges [data-edge="nw"], #edges [data-edge="se"], #edges [data-edge="sw"] { width: 18px; height: 18px; }
+#edges [data-edge="nw"], #edges [data-edge="se"] { cursor: nwse-resize; }
+#edges [data-edge="ne"], #edges [data-edge="sw"] { cursor: nesw-resize; }
+#card.sized { height: 100vh; display: flex; flex-direction: column; }
+#card.sized #scroll { flex: 1; min-height: 0; max-height: none; }
+
+#card { border-radius: 24px; padding: 0 5px 0 20px; width: 100%; }
+.handle { height: 16px; padding-top: 9px; margin-left: -20px; cursor: grab; }
+.handle i { display: block; width: 44px; height: 5px; border-radius: 3px; background: #C2C9D6; margin: 0 auto; }
+.row { display: flex; align-items: center; min-height: 46px; padding-bottom: 2px; cursor: grab; }
+#dot { width: 11px; height: 11px; flex: none; border-radius: 50%; background: #7FD6A0; margin-right: 10px; }
+#status { flex: 1; min-width: 0; color: #C2C9D6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live #dot { background: #FF3B47; }
+.live #status { color: #FF8A90; }
+.busy #dot { background: #C2C9D6; }
+button { width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: #C2C9D6; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+button:hover { background: rgba(255, 255, 255, .12); color: #FFF; }
+:focus-visible { outline: 2px solid #8DB6FF; outline-offset: -2px; }
+#size.tall svg { transform: rotate(180deg); }
+#scroll { max-height: 132px; overflow-y: auto; margin: 0 6px 16px 0; padding-right: 9px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
+#scroll.tall { max-height: 396px; }
+#card #text { font-size: 21px; line-height: 33px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }
+
+#bar { height: 100vh; border-radius: 28px; padding: 12px 24px 12px 13px; display: flex; align-items: center; gap: 14px; }
+.mic { position: relative; width: 76px; height: 76px; flex: none; display: flex; align-items: center; justify-content: center; }
+.mic i { position: absolute; inset: 0; border-radius: 50%; }
+.mic b { position: relative; width: 60px; height: 60px; border-radius: 50%; background: #4A5363; display: flex; align-items: center; justify-content: center; }
+.live .mic i { background: rgba(211, 47, 47, .3); animation: pulse 1.1s ease-in-out infinite alternate; }
+.live .mic b { background: #D32F2F; }
+@keyframes pulse { from { transform: scale(.8); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+.words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+/* One line. When it is full, the newest words stay in sight. */
+#bar #text { font-size: 21px; line-height: 32px; height: 32px; white-space: nowrap; overflow: hidden; }
+#hint { font-size: 15px; line-height: 20px; color: #C2C9D6; }
+.message #text { display: none; }
+.message #hint { font-size: 17px; line-height: 24px; color: #FFF; }

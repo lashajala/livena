@@ -1,0 +1,27 @@
+# Signing keys: never commit these. See "Signing key" in README.md.
+*.keystore
+*.jks
+*.p12
+keystore.properties
+
+# Build output and local settings
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+.env
+*.apk
+*.aab
+
+# The speech model: tools/get-model.sh downloads it
+*.tzf
+*.tzf.gz
+
+.DS_Store
+
+# Livena for Windows
+windows/target/
+windows/gen/
+windows/models/

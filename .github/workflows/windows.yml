@@ -1,0 +1,92 @@
+# Builds Livena for Windows and tries it on a real Windows desktop.
+name: Windows
+on:
+  push:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: &cached |
+            ~/.cargo/registry
+            ~/.cargo/git
+            windows/target
+          key: windows-libraries-${{ hashFiles('windows/Cargo.lock') }}
+      - run: ./get-model.sh
+        shell: bash
+      - run: cargo build --release --locked --bins --examples
+      - run: cargo test --release --locked -- --test-threads=1 # the live one needs the machine to itself
+      - name: Installer
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          makensis=$(command -v makensis || echo "/c/Program Files (x86)/NSIS/makensis.exe")
+          [ -x "$makensis" ] || choco install nsis -y --no-progress
+          "$makensis" -V2 "-DVERSION=$version" "-DOUT=target\\Livena-Setup.exe" installer.nsi
+          ls -l target/Livena-Setup.exe target/release/Livena.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Livena-Setup
+          path: windows/target/Livena-Setup.exe
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check
+          path: windows/target/release/examples/check.exe
+          retention-days: 3
+      - uses: actions/cache/save@v4 # takes minutes, so only for new libraries
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: *cached
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  # Apart from the build, so that a failure here is quick to run again.
+  try:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Livena-Setup
+          path: windows/target
+      - uses: actions/download-artifact@v4
+        with:
+          name: check
+          path: windows/target/release/examples
+      - name: A sound cable for the desktop
+        shell: pwsh
+        timeout-minutes: 4
+        continue-on-error: true
+        run: ./tests/desktop/cable.ps1
+      - name: Try it on the desktop
+        shell: pwsh
+        timeout-minutes: 6
+        run: ./tests/desktop/try.ps1 -Out target/tried
+      - name: What happened
+        if: always()
+        shell: pwsh
+        run: '"::notice title=log::" + ((Get-Content target/tried/log.txt -Raw) -replace "%", "%25" -replace "`r", "" -replace "`n", "%0A")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tried
+          path: windows/target/tried

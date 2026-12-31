@@ -1,0 +1,9 @@
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="ge.transcribe.MainActivity"
+    android:supportsSwitchingToNextInputMethod="true">
+    <subtype
+        android:imeSubtypeExtraValue=""
+        android:imeSubtypeMode="voice"
+        android:label="@string/keyboard_name"
+        android:languageTag="ka" />
+</input-method>

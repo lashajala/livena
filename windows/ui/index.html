@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Livena</title>
+<link rel="stylesheet" href="main.css">
+<script src="words.js" defer></script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<header data-tauri-drag-region>
+  <svg aria-hidden="true" width="24" height="24" viewBox="16 18 76 76"><rect x="16" y="18" width="76" height="76" rx="16" fill="#1557C0"/><rect x="23" y="41" width="62" height="36" rx="11" fill="#0C3578"/><rect x="23" y="36" width="62" height="36" rx="11" fill="#FFF"/><circle cx="35" cy="48" r="4.5" fill="#FF5C77"/><path d="M48 48h27M33.5 61h30" stroke="#1557C0" stroke-width="5" stroke-linecap="round"/></svg>
+  <span class="name" data-tauri-drag-region>Livena</span>
+  <button type="button" id="language" data-w="other" data-label="switchLanguage"></button>
+  <button type="button" class="frame" data-window="minimize" data-label="minimize" data-tip="no"><svg aria-hidden="true" class="line " width="18" height="18" viewBox="0 0 24 24" stroke-width="1.5"><path d="M5 12h14"/></svg></button>
+  <button type="button" class="frame" data-window="maximize" data-label="maximize" data-tip="no"><svg aria-hidden="true" class="line " width="16" height="16" viewBox="0 0 24 24" stroke-width="1.5"><path d="M6 6h12v12H6z"/></svg></button>
+  <button type="button" class="frame leave" data-window="close" data-label="close" data-tip="no"><svg aria-hidden="true" class="line " width="20" height="20" viewBox="0 0 24 24" stroke-width="1.5"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</header>
+<div class="under">
+  <nav aria-label="Livena">
+    <button type="button" class="tab" data-page="listen"><svg aria-hidden="true" class="line " width="22" height="22" viewBox="0 0 24 24" stroke-width="2"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/></svg><span data-w="listen"></span></button>
+    <button type="button" class="tab" data-page="dictate"><svg aria-hidden="true" class="line " width="22" height="22" viewBox="0 0 24 24" stroke-width="2"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-w="dictate"></span></button>
+    <button type="button" class="tab" data-page="typing"><svg aria-hidden="true" class="line " width="22" height="22" viewBox="0 0 24 24" stroke-width="2"><path d="M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8"/></svg><span data-w="typing"></span></button>
+  </nav>
+
+  <main id="page-listen">
+    <div class="head"><h1 data-w="listen"></h1><p data-w="listenHint"></p></div>
+    <div class="middle">
+      <div class="round big" id="listen-round"><i></i><button type="button" id="listen" data-tip="no"><svg aria-hidden="true" class="line go" width="61" height="61" viewBox="0 0 24 24" stroke-width="2"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/></svg><svg aria-hidden="true" class="stop" viewBox="0 0 24 24" fill="#FFF"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
+      <strong id="listen-label"></strong>
+    </div>
+    <p class="foot" data-w="listenFoot"></p>
+  </main>
+
+  <main id="page-dictate" hidden>
+    <div class="head"><h1 data-w="dictate"></h1><p data-w="dictateHint"></p></div>
+    <textarea id="text" spellcheck="false" aria-labelledby="dictate-name"></textarea>
+    <div class="actions">
+      <span><button type="button" class="soft icon" id="copy" data-label="copy"><svg aria-hidden="true" class="line " width="21" height="21" viewBox="0 0 24 24" stroke-width="2"><path d="M10 8h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM5 16V4a1 1 0 0 1 1-1h9"/></svg></button></span>
+      <div class="round" id="mic-round"><i></i><button type="button" id="mic" data-tip="no"><svg aria-hidden="true" class="line go" width="37" height="37" viewBox="0 0 24 24" stroke-width="2"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg aria-hidden="true" class="stop" viewBox="0 0 24 24" fill="#FFF"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div>
+      <span class="right"><button type="button" class="soft icon" id="clear" data-label="clear"><svg aria-hidden="true" class="line " width="21" height="21" viewBox="0 0 24 24" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button><button type="button" class="soft" id="undo" data-w="undo" hidden></button></span>
+    </div>
+    <strong id="mic-label" role="status"></strong>
+  </main>
+
+  <main id="page-typing" hidden>
+    <div class="head"><h1 data-w="typing"></h1><p data-w="typingHint"></p></div>
+    <div id="keyboard" class="keys" role="img"><b style="width:56px">Ctrl</b><b style="width:40px"></b><b style="width:46px">Alt</b><b style="flex:1"></b><b style="width:46px">Alt</b><b style="width:40px"></b><b style="width:56px">Ctrl</b></div>
+    <div id="one-key" class="keys" hidden><b class="hot" style="padding:0 22px"></b></div>
+    <ol>
+      <li><span data-w="step1"></span></li>
+      <li><span id="step2"></span></li>
+      <li><span data-w="step3"></span></li>
+    </ol>
+    <div class="change">
+      <button type="button" class="soft" id="change"></button>
+      <p id="change-note" role="status"></p>
+    </div>
+    <p class="foot" data-w="typingFoot"></p>
+  </main>
+</div>
+</body>
+</html>
