@@ -32,6 +32,8 @@ Section
   !insertmacro StopLivena
   SetOutPath "$INSTDIR"
   File "target\release\Livena.exe"
+  File "/oname=LICENSE.txt" "..\LICENSE"
+  File "/oname=NOTICE.txt" "..\NOTICE"
   File "..\THIRD_PARTY_NOTICES.md"
   File "licenses.txt"
   File "/oname=silero-vad-license.txt" "..\third_party\silero-vad\LICENSE"
@@ -48,6 +50,8 @@ SectionEnd
 Section "Uninstall"
   !insertmacro StopLivena
   Delete "$INSTDIR\Livena.exe"
+  Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\NOTICE.txt"
   Delete "$INSTDIR\THIRD_PARTY_NOTICES.md"
   Delete "$INSTDIR\licenses.txt"
   Delete "$INSTDIR\silero-vad-license.txt"

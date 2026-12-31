@@ -2,6 +2,21 @@
 //! Made to run under Wine too.
 
 #[cfg(windows)]
+use windows::Win32::{Foundation::*, UI::WindowsAndMessaging::*};
+
+#[cfg(windows)]
+static SEEN: std::sync::Mutex<Vec<(u32, bool)>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(windows)]
+unsafe extern "system" fn see(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+    unsafe {
+        let key = (*(l.0 as *const KBDLLHOOKSTRUCT)).vkCode;
+        SEEN.lock().unwrap().push((key, matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN)));
+        CallNextHookEx(None, code, w, l)
+    }
+}
+
+#[cfg(windows)]
 fn main() {
     use livena::hold::Action;
     use livena::win::{audio::*, clipboard, keys, typing};
@@ -32,6 +47,13 @@ fn main() {
             }
         }
         Some("keys") => {
+            // First, so that it sees only what programs get
+            std::thread::spawn(|| unsafe {
+                let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(see), None, 0).unwrap();
+                let mut m = MSG::default();
+                while GetMessageW(&mut m, None, 0, 0).as_bool() {}
+            });
+            wait(300);
             let (to, acts) = channel();
             keys::watch(VK_RCONTROL.0 as u32, move |a| to.send(a).unwrap());
             wait(500);
@@ -59,10 +81,59 @@ fn main() {
             keys::use_key(VK_F8.0 as u32); wait(50);
             press(VK_F8, true); wait(500); press(VK_F8, false);
             step("F8 instead", &[Action::Start, Action::Finish]);
-            let (to, picked) = channel();
-            keys::pick(move |k| to.send(k).unwrap()); wait(50);
-            press(VK_INSERT, true); press(VK_INSERT, false); wait(100);
-            println!("picked {:?}", picked.try_recv().ok().and_then(keys::name));
+            let pick = |down: &[VIRTUAL_KEY], want: Option<&str>| {
+                let (to, picked) = channel();
+                keys::pick(move |k| to.send(k).unwrap()); wait(50);
+                for k in down { press(*k, true); wait(30); }
+                for k in down.iter().rev() { press(*k, false); wait(30); }
+                keys::pick_nothing();
+                let got = picked.try_recv().ok().flatten();
+                let name = got.and_then(keys::name);
+                println!("{} choose {down:?}: {name:?}", if name.as_deref() == want { "ok  " } else { "FAIL" });
+                got.unwrap_or_default()
+            };
+            pick(&[VK_INSERT], Some("Insert"));
+            pick(&[VK_LCONTROL], Some("Left Ctrl"));
+            pick(&[VK_W], None);
+            pick(&[VK_LSHIFT, VK_W], None);
+            pick(&[VK_LMENU], None);
+            pick(&[VK_LMENU, VK_F4], None);
+            pick(&[VK_LCONTROL, VK_LSHIFT], None);
+            pick(&[VK_ESCAPE], None);
+            pick(&[VK_LMENU, VK_X], Some("Alt + X"));
+            pick(&[VK_LCONTROL, VK_LSHIFT, VK_F9], Some("Ctrl + Shift + F9"));
+            let choice = pick(&[VK_LCONTROL, VK_LMENU, VK_K], Some("Ctrl + Alt + K"));
+            keys::use_key(choice); wait(50);
+            step("choosing starts nothing", &[]);
+            let both = |down| { press(VK_LCONTROL, down); press(VK_LMENU, down) };
+            both(true); press(VK_K, true); wait(300); press(VK_K, true); wait(300);
+            step("hold the combination", &[Action::Start]);
+            both(false); wait(50); press(VK_K, true); wait(500); press(VK_K, false);
+            step("let go of Ctrl and Alt first", &[Action::Finish]);
+            both(true); press(VK_K, true); wait(60); press(VK_K, false); both(false); wait(400);
+            step("tap the combination", &[]);
+            press(VK_LCONTROL, true); press(VK_K, true); wait(500); press(VK_K, false); press(VK_LCONTROL, false);
+            step("only a part of it", &[]);
+            // A short press reaches programs, together with its Ctrl, however fast and in whatever order it is let go
+            keys::use_key(1 << 16 | VK_K.0 as u32); wait(50);
+            let short = |name: &str, let_go: [VIRTUAL_KEY; 2], gap: u64| {
+                let mut wrong = Vec::new();
+                for _ in 0..40 {
+                    SEEN.lock().unwrap().clear();
+                    press(VK_LCONTROL, true); press(VK_K, true); wait(gap);
+                    for k in let_go { press(k, false); wait(gap); }
+                    wait(15);
+                    let seen = std::mem::take(&mut *SEEN.lock().unwrap());
+                    let want = [(VK_LCONTROL, true), (VK_K, true), (VK_K, false), (VK_LCONTROL, false)].map(|(k, down)| (k.0 as u32, down));
+                    if seen != want { wrong.push(seen); }
+                }
+                println!("{} {name}: {} of 40 wrong {:x?}", if wrong.is_empty() { "ok  " } else { "FAIL" }, wrong.len(), wrong.first());
+            };
+            short("short press, K first", [VK_K, VK_LCONTROL], 0);
+            short("short press, Ctrl first", [VK_LCONTROL, VK_K], 0);
+            short("short press, K first, slower", [VK_K, VK_LCONTROL], 10);
+            short("short press, Ctrl first, slower", [VK_LCONTROL, VK_K], 10);
+            step("and nothing starts", &[]);
         }
         Some("typing") => {
             wait(1500);

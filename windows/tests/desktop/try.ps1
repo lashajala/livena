@@ -79,9 +79,10 @@ Start-Process target/Livena-Setup.exe -ArgumentList /S -Wait
 $exe = "$env:LOCALAPPDATA\Programs\Livena\Livena.exe"
 Check "installed" (Test-Path $exe)
 $livena = Start-Process $exe -PassThru
-Start-Sleep 8
+# The very first start prepares WebView2, which takes a while.
+foreach ($i in 1..40) { Start-Sleep 1; $m = Window 720; if ($m -or $livena.HasExited) { break } }
+"window after $i s"; Start-Sleep 3
 Check "running" (-not $livena.HasExited)
-$m = Window 720
 Check "main window" ($null -ne $m) "$m"
 Picture "1-start"
 $dots = Dark "1-start" ($m[0] + 258) ($m[1] + 65) 90 30
@@ -196,6 +197,45 @@ Click ($m[0] + 352) ($m[1] + 440); Key 0x57 $true; Key 0x57 $false; Start-Sleep 
 Check "a letter is refused" ((Saved) -eq 0xA1) (Saved)
 Key 0xA2 $true; Start-Sleep 1; Key 0xA2 $false
 Check "left Ctrl is free again" ($null -eq (Window 560))
+# Combinations
+Click ($m[0] + 352) ($m[1] + 440); Key 0xA2 $true; Start-Sleep -Milliseconds 300; Key 0x58 $true; Start-Sleep -Milliseconds 700; Key 0x58 $false; Key 0xA2 $false; Start-Sleep -Milliseconds 400
+Check "choose Ctrl + X" ((Saved) -eq 0x10058) (Saved)
+Click ($m[0] + 352) ($m[1] + 440); Picture "13-choosing"; Key 0xA4 $true; Start-Sleep -Milliseconds 300; Key 0x58 $true; Start-Sleep -Milliseconds 700; Key 0x58 $false; Key 0xA4 $false; Start-Sleep -Milliseconds 400
+Check "choose Alt + X" ((Saved) -eq 0x20058) (Saved)
+Check "choosing a combination does not start it" ($null -eq (Window 560))
+Picture "14-combination"
+Set-Content $notes ""
+$pad = Start-Process notepad $notes -PassThru; Start-Sleep 4
+[Desk]::SetForegroundWindow($pad.MainWindowHandle) | Out-Null; Start-Sleep 1
+if ([Desk]::Title([Desk]::GetForegroundWindow()) -match "notes") {
+  Key 0xA4 $true; Key 0x58 $true; Start-Sleep -Milliseconds 900
+  Check "bar with Alt + X" ($null -ne (Window 560))
+  $player.Play(); Start-Sleep 12
+  Picture "15-alt-x"
+  Key 0xA4 $false; Start-Sleep -Milliseconds 300; Key 0x58 $false; Start-Sleep 5
+  Check "bar gone after Alt + X" ($null -eq (Window 560))
+  Set-Clipboard "nothing"; Combo 0x11 0x41; Combo 0x11 0x43
+  $text = Get-Clipboard -Raw
+  Check "typed with Alt + X" ($text -match "country" -and $text -match "^And") $text
+  Picture "16-alt-x-typed"
+  # As Ctrl + X: a short press still cuts
+  Start-Process $exe; Start-Sleep 2
+  Click ($m[0] + 352) ($m[1] + 440); Combo 0xA2 0x58
+  Check "choose Ctrl + X again" ((Saved) -eq 0x10058) (Saved)
+  [Desk]::SetForegroundWindow($pad.MainWindowHandle) | Out-Null; Start-Sleep 1
+  Set-Clipboard "nothing"; Combo 0x11 0x41; Combo 0xA2 0x58; Start-Sleep 1
+  Check "a short Ctrl + X cuts" ((Get-Clipboard -Raw) -match "country") (Get-Clipboard -Raw)
+  Set-Clipboard "nothing"; Combo 0x11 0x41; Combo 0x11 0x43
+  Check "and nothing is left" ("$(Get-Clipboard -Raw)".Trim() -eq "nothing") (Get-Clipboard -Raw)
+  # the same when Ctrl is let go first
+  Set-Clipboard "country"; Combo 0x11 0x56
+  Set-Clipboard "nothing"; Combo 0x11 0x41; Key 0xA2 $true; Key 0x58 $true; Start-Sleep -Milliseconds 60; Key 0xA2 $false; Key 0x58 $false; Start-Sleep 1
+  Check "and with Ctrl let go first" ((Get-Clipboard -Raw) -match "country")
+  Set-Clipboard "nothing"; Combo 0x11 0x41; Combo 0x11 0x43
+  Check "and nothing is left then" ("$(Get-Clipboard -Raw)".Trim() -eq "nothing") (Get-Clipboard -Raw)
+} else { Check "Notepad in front again" $false }
+Stop-Process $pad -Force -ErrorAction SilentlyContinue
+Start-Process $exe; Start-Sleep 2
 Click ($m[0] + 698) ($m[1] + 24); Start-Sleep 1
 Check "closing hides the window" (($null -eq (Window 720)) -and -not $livena.HasExited)
 Get-Content "$env:APPDATA\ge.livena.desktop\settings.json"
