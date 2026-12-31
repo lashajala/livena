@@ -3,9 +3,9 @@
 //! macOS counts from the bottom left corner of the main screen, Livena from the top left one.
 
 use objc2::rc::Retained;
-use objc2::{ClassType, MainThreadMarker};
+use objc2::{msg_send, sel, ClassType, MainThreadMarker};
 use objc2_app_kit::*;
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSObjectProtocol, NSPoint, NSRect, NSSize};
 
 pub use crate::rect::Rect;
 
@@ -77,6 +77,11 @@ pub fn float(w: isize) {
         unsafe { objc2::ffi::object_setClass(w as *const NSWindow as *mut _, NSPanel::class() as *const _ as *const _) };
         let panel = unsafe { &*(w as *const NSWindow as *const NSPanel) };
         panel.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel);
+        // macOS overlooks that style on a window that already exists, and a click would bring Livena to the front.
+        // This is the switch behind the style (Wine uses it for the same reason).
+        if panel.respondsToSelector(sel!(_setPreventsActivation:)) {
+            let _: () = unsafe { msg_send![panel, _setPreventsActivation: true] };
+        }
         panel.setFloatingPanel(true);
         panel.setHidesOnDeactivate(false);
         panel.setLevel(NSFloatingWindowLevel);

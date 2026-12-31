@@ -65,7 +65,7 @@ if [ ${#c[@]} = 4 ]; then
   echo nothing | pbcopy
   "$desk" click $((c[0] + c[2] - 161)) $((c[1] + 41)) # Copy
   text=$(pbpaste); check "listened text" "$(has country "$text")" "$text"
-  check "a click on the card leaves the other program in front" "$(is test "$("$desk" front)" = "$front")" "$front"
+  now=$("$desk" front); check "a click on the card leaves the other program in front" "$(is test "$now" = "$front")" "$front -> $now"
   "$desk" drag $((c[0] + 100)) $((c[1] + 12)) -200 -150
   read -ra d <<< "$(window 456)"
   check "dragged" "$(is test $((c[0] - d[0])) -gt 100)" "${c[*]} -> ${d[*]}"
