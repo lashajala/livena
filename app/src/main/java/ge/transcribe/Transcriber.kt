@@ -149,7 +149,7 @@ class Transcriber(
         for (i in 0 until words.length()) {
             val w = words.getJSONObject(i)
             if (to.isNotEmpty() && !w.optBoolean("join")) to.append(' ')
-            to.append(w.getString("text"))
+            to.append(plain(w.getString("text")))
         }
     }
 
@@ -164,3 +164,6 @@ class Transcriber(
         private val CLEAR = ShortArray(0)
     }
 }
+
+/** The engine starts sentences with a Georgian capital letter (Mtavruli), which normal Georgian text does not use. */
+internal fun plain(text: String) = String(CharArray(text.length) { if (text[it] in '\u1C90'..'\u1CBF') text[it] - 0xBC0 else text[it] })

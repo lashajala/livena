@@ -178,6 +178,27 @@ fn append(to: &mut String, words: &[Word]) {
         if !to.is_empty() && !w.join {
             to.push(' ');
         }
-        to.push_str(&w.text);
+        to.extend(w.text.chars().map(plain));
+    }
+}
+
+/// The engine starts sentences with a Georgian capital letter (Mtavruli), which normal Georgian text does not use.
+fn plain(c: char) -> char {
+    match c {
+        '\u{1C90}'..='\u{1CBF}' => char::from_u32(c as u32 - 0xBC0).unwrap_or(c),
+        _ => c,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn georgian_has_no_capitals() {
+        let word = |text: &str| Word { text: text.into(), start: 0.0, end: 0.0, join: false };
+        let mut text = String::new();
+        append(&mut text, &[word("\u{1C92}ამარჯობა."), word("\u{1CB0}ო,"), word("Livena")]);
+        assert_eq!(text, "გამარჯობა. ჰო, Livena");
     }
 }

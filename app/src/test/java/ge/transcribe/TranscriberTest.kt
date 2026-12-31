@@ -53,6 +53,10 @@ class TranscriberTest {
         assertEquals(listOf("other"), folder.list()!!.toList())
     }
 
+    @Test fun georgianHasNoCapitals() {
+        assertEquals("გამარჯობა. ჰო, Livena", plain("\u1C92ამარჯობა. \u1CB0ო, Livena"))
+    }
+
     @Test fun twoMessagesGiveTwoTexts() {
         val log = run(silence(3), speech, silence(4), speech, silence(3))
         println(log.filter { !it.startsWith("LIVE") }.joinToString("\n"))
