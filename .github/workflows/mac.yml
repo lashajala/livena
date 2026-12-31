@@ -1,0 +1,78 @@
+# Builds Livena for Mac and tries it on a real Mac.
+name: Mac
+on:
+  push:
+    paths: ["windows/**", ".github/workflows/mac.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  MACOSX_DEPLOYMENT_TARGET: "14.4"
+jobs:
+  build:
+    runs-on: macos-26 # with an Apple chip
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: &cached |
+            ~/.cargo/registry
+            ~/.cargo/git
+            windows/target
+          key: mac-libraries-${{ hashFiles('windows/Cargo.lock') }}
+      - run: ./get-model.sh
+      - run: cargo build --release --locked --bins
+      - run: ./mac/bundle.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Livena-Mac
+          path: windows/target/Livena.dmg
+          compression-level: 0
+      - run: cargo test --release --locked -- --test-threads=1 # the live one needs the machine to itself
+      - uses: actions/cache/save@v4
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: *cached
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  # Apart from the build, so that a failure here is quick to run again.
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15, macos-26]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Livena-Mac
+          path: windows/target
+      - name: A sound cable for the desktop
+        timeout-minutes: 5
+        continue-on-error: true
+        run: brew install --cask blackhole-2ch && sudo killall coreaudiod; sleep 3
+      - name: Try it
+        timeout-minutes: 7
+        run: ./tests/mac/try.sh
+      - name: What happened
+        if: always()
+        run: python3 -c 'print("::notice title=log::" + open("target/tried/log.txt").read().replace("%", "%25").replace("\r", "").replace("\n", "%0A"))'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tried-${{ matrix.system }}
+          path: windows/target/tried

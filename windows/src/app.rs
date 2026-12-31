@@ -3,9 +3,9 @@
 
 use crate::hold::Action;
 use crate::transcriber::{Heard, Transcriber, load};
-use crate::win::audio::{Capture, Problem, Source};
-use crate::win::place::{self, Rect};
-use crate::win::{keys, typing};
+use crate::os::audio::{Capture, Problem, Source};
+use crate::os::place::{self, Rect};
+use crate::os::{keys, typing};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -34,7 +34,7 @@ fn models() -> Result<Arc<Models>, String> {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 struct Settings {
-    /// "ka" or "en"; empty: the language of Windows.
+    /// "ka" or "en"; empty: the language of the system.
     lang: String,
     key: u32,
     /// The left and bottom edge of the card.
@@ -89,7 +89,7 @@ struct Dictated {
 
 #[derive(Clone, Serialize)]
 struct Trouble {
-    /// microphone, nomicrophone, nosound, other
+    /// microphone, nomicrophone, nosound, notallowed (the sound of other programs), other
     why: &'static str,
     detail: String,
 }
@@ -99,6 +99,7 @@ fn trouble(problem: Problem, source: Source) -> Trouble {
         Problem::NotAllowed if source == Source::Microphone => ("microphone", String::new()),
         Problem::NoDevice if source == Source::Microphone => ("nomicrophone", String::new()),
         Problem::NoDevice => ("nosound", String::new()),
+        Problem::NotAllowed if cfg!(target_os = "macos") => ("notallowed", String::new()),
         Problem::NotAllowed => ("other", "0x80070005".into()),
         Problem::Other(detail) => ("other", detail),
     };
@@ -127,6 +128,8 @@ struct State {
     /// Several can be open: the last words of one are still being written while the next is spoken. The last one has the bar.
     typing: Vec<Speaking>,
     bar: Bar,
+    /// What was typed last, only on a Mac: it does not tell a program whether the text really arrived.
+    typed: String,
     dictating: Option<Speaking>,
     /// Where the card and the mouse were when someone began to drag its edge.
     resizing: Option<(Rect, (i32, i32))>,
@@ -138,6 +141,7 @@ struct App {
     /// Never held while something is asked of a window: that waits for the main thread, which may wait for this.
     state: Mutex<State>,
     main: WebviewWindow,
+    main_handle: isize,
     card: isize,
     bar: isize,
     tray: OnceLock<Tray>,
@@ -149,6 +153,7 @@ struct Tray {
     listen: CheckMenuItem<Wry>,
     dictate: MenuItem<Wry>,
     typing: MenuItem<Wry>,
+    last: MenuItem<Wry>,
     open: MenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
@@ -199,7 +204,8 @@ impl App {
             let _ = t.listen.set_text(if ka { "მოსმენა" } else { "Listen" });
             let _ = t.dictate.set_text(if ka { "კარნახი" } else { "Dictate" });
             let typing = if ka { "ხმოვანი აკრეფა" } else { "Voice typing" };
-            let _ = t.typing.set_text(format!("{typing}\t{}", shared.key_name));
+            let _ = t.typing.set_text(if cfg!(target_os = "macos") { typing.to_string() } else { format!("{typing}\t{}", shared.key_name) });
+            let _ = t.last.set_text(if ka { "ბოლო ტექსტის კოპირება" } else { "Copy the last text" });
             let _ = t.open.set_text(if ka { "Livena-ს გახსნა" } else { "Open Livena" });
             let _ = t.quit.set_text(if ka { "გამოსვლა" } else { "Quit" });
             let _ = t.icon.set_icon(Some(if shared.listening { tauri::include_image!("icons/tray-on.png") } else { tauri::include_image!("icons/tray.png") }));
@@ -289,7 +295,8 @@ impl App {
                 }
                 return;
             }
-            if l.clearing.is_some() || card.mood == "error" {
+            // "notallowed" is only a guess: words prove it wrong, or it was allowed by now.
+            if l.clearing.is_some() || card.mood == "error" && (card.error.as_ref().is_none_or(|e| e.why != "notallowed") || heard == Heard::NoSpeech) {
                 return;
             }
             match heard {
@@ -351,7 +358,7 @@ impl App {
                 Rect { x, y: (bottom - h).max(s.free.y), w, h }
             }
             None => {
-                let s = place::screen_of(self.main.hwnd().map_or(0, |h| h.0 as isize));
+                let s = place::screen_of(self.main_handle);
                 let ((w, h), gap) = (size(&s), (24.0 * s.scale) as i32);
                 Rect { x: s.free.x + s.free.w - w - gap, y: s.free.y + s.free.h - h - gap, w, h }
             }
@@ -462,7 +469,7 @@ impl App {
             s.bar = Bar { mood: "loading", ..Bar::default() };
         }
         self.tell_bar();
-        let screen = place::screen_of(into);
+        let screen = place::screen_for(into);
         let (w, h) = ((BAR.0 * screen.scale) as i32, (BAR.1 * screen.scale) as i32);
         let f = screen.free;
         place::put(self.bar, Rect { x: f.x + (f.w - w) / 2, y: f.y + f.h - h - (28.0 * screen.scale) as i32, w, h });
@@ -522,6 +529,9 @@ impl App {
                 }
                 // The space is for what is typed next.
                 if typing::type_text(&format!("{said} "), into) {
+                    if cfg!(target_os = "macos") {
+                        self.state.lock().unwrap().typed = said.clone();
+                    }
                     self.type_end(id, None);
                 } else {
                     self.copy(said);
@@ -616,7 +626,7 @@ impl App {
     }
 
     fn copy(&self, text: &str) {
-        if let Err(e) = crate::win::clipboard::copy(text) {
+        if let Err(e) = crate::os::clipboard::copy(text) {
             eprintln!("copy: {e}");
         }
     }
@@ -691,6 +701,21 @@ fn pick_key(app: Livena, on: bool) {
         let _ = app.handle.emit_to("main", "picked", name);
     });
 }
+/// What the user still has to allow for voice typing. None: nothing ever, on Windows.
+#[tauri::command(async)]
+fn allowed() -> Option<serde_json::Value> {
+    #[cfg(target_os = "macos")]
+    return serde_json::to_value(crate::os::allow::allowed()).ok();
+    #[cfg(windows)]
+    None
+}
+#[tauri::command(async)]
+fn ask(what: String) {
+    #[cfg(target_os = "macos")]
+    crate::os::allow::ask(&what);
+    #[cfg(windows)]
+    let _ = what;
+}
 #[tauri::command(async)]
 fn window(app: Livena, what: String) {
     let _ = match what.as_str() {
@@ -704,12 +729,12 @@ fn window(app: Livena, what: String) {
 // ---- Start
 
 pub fn run() {
-    let Some(first) = crate::win::once::first() else { return };
+    let Some(first) = crate::os::once::first() else { return };
     let done = tauri::Builder::default()
         .manage(Started::default())
         // Otherwise the window library reads the keyboard while a window of ours is in front, and `keys` then gets nothing.
         .device_event_filter(tauri::DeviceEventFilter::Always)
-        .invoke_handler(tauri::generate_handler![shared, card, bar, set_lang, listen, clear_card, card_height, resize_card, fit_card, dictate, copy, pick_key, window])
+        .invoke_handler(tauri::generate_handler![shared, card, bar, set_lang, listen, clear_card, card_height, resize_card, fit_card, dictate, copy, pick_key, allowed, ask, window])
         .setup(move |tauri| {
             let handle = tauri.handle().clone();
             let app = Arc::new(start(&handle)?);
@@ -724,11 +749,27 @@ pub fn run() {
             app.main.show()?;
             Ok(())
         })
-        .run(tauri::generate_context!());
-    if let Err(e) = done {
-        crate::win::once::complain(&format!(
+        .build(tauri::generate_context!());
+    let e = match done {
+        Ok(app) => {
+            return app.run(|_handle, _event| {
+                // Its icon in the Dock was clicked, or it was opened again.
+                #[cfg(target_os = "macos")]
+                if let tauri::RunEvent::Reopen { .. } = _event
+                    && let Some(app) = _handle.state::<Started>().0.get()
+                {
+                    app.show_main(None);
+                }
+            });
+        }
+        Err(e) => e,
+    };
+    if cfg!(windows) {
+        crate::os::once::complain(&format!(
             "Livena could not start.\n\nIt needs Microsoft Edge WebView2, which Windows 11 has. On Windows 10 it can be installed from Microsoft's site.\n\n{e}"
         ));
+    } else {
+        crate::os::once::complain(&format!("Livena could not start.\n\n{e}"));
     }
 }
 
@@ -739,13 +780,21 @@ fn start(handle: &AppHandle) -> tauri::Result<App> {
         settings.key = keys::DEFAULT;
     }
     if settings.lang != "ka" && settings.lang != "en" {
-        settings.lang = if crate::win::once::windows_is_georgian() { "ka" } else { "en" }.into();
+        settings.lang = if crate::os::once::is_georgian() { "ka" } else { "en" }.into();
     }
-    let build = |name: &str, page: &str| WebviewWindowBuilder::new(handle, name, WebviewUrl::App(page.into())).title("Livena").decorations(false).visible(false);
-    let main = build("main", "index.html").inner_size(720.0, 560.0).min_inner_size(620.0, 520.0).center().build()?;
+    let build = |name: &str, page: &str| WebviewWindowBuilder::new(handle, name, WebviewUrl::App(page.into())).title("Livena").decorations(false).visible(false).accept_first_mouse(true);
+    let main = build("main", "index.html").inner_size(720.0, 560.0).min_inner_size(620.0, 520.0).center();
+    // A Mac has its own three buttons, on the left. They lie over the page.
+    #[cfg(target_os = "macos")]
+    let main = main.decorations(true).title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true).traffic_light_position(tauri::LogicalPosition::new(18.0, 24.0));
+    let main = main.build()?;
     let card = build("card", "card.html").inner_size(CARD_WIDTH, 64.0).transparent(true).shadow(false).always_on_top(true).skip_taskbar(true).resizable(false).focused(false).build()?;
     let bar = build("bar", "bar.html").inner_size(BAR.0, BAR.1).transparent(true).shadow(false).always_on_top(true).skip_taskbar(true).resizable(false).focused(false).focusable(false).build()?;
-    let (card, bar) = (card.hwnd()?.0 as isize, bar.hwnd()?.0 as isize);
+    let (main_handle, card, bar) = (place::handle(&main)?, place::handle(&card)?, place::handle(&bar)?);
+    #[cfg(target_os = "macos")]
+    for w in [card, bar] {
+        place::float(w);
+    }
     place::never_take_keyboard(bar);
     let (window, app) = (main.clone(), handle.clone());
     main.on_window_event(move |e| {
@@ -758,20 +807,23 @@ fn start(handle: &AppHandle) -> tauri::Result<App> {
             }
         }
     });
-    Ok(App { handle: handle.clone(), file, state: Mutex::new(State { settings, ..State::default() }), main, card, bar, tray: OnceLock::new(), next: AtomicU32::new(1) })
+    Ok(App { handle: handle.clone(), file, state: Mutex::new(State { settings, ..State::default() }), main, main_handle, card, bar, tray: OnceLock::new(), next: AtomicU32::new(1) })
 }
 
 fn tray(handle: &AppHandle, app: &Arc<App>) -> tauri::Result<Tray> {
     let item = |id: &str| MenuItem::with_id(handle, id, "", true, None::<&str>);
     let listen = CheckMenuItem::with_id(handle, "listen", "", true, false, None::<&str>)?;
-    let (dictate, typing, open, quit) = (item("dictate")?, item("typing")?, item("open")?, item("quit")?);
+    let (dictate, typing, last, open, quit) = (item("dictate")?, item("typing")?, item("last")?, item("open")?, item("quit")?);
     let menu = Menu::with_items(handle, &[&listen, &dictate, &typing, &PredefinedMenuItem::separator(handle)?, &open, &quit])?;
+    if cfg!(target_os = "macos") {
+        menu.insert(&last, 3)?;
+    }
     let (a, b) = (app.clone(), app.clone());
     let icon = TrayIconBuilder::with_id("livena")
         .icon(tauri::include_image!("icons/tray.png"))
         .tooltip("Livena")
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        .show_menu_on_left_click(cfg!(target_os = "macos")) // each as other programs there do it
         .on_menu_event(move |handle, e| {
             let (app, id) = (a.clone(), e.id().0.clone());
             if id == "quit" {
@@ -786,14 +838,20 @@ fn tray(handle: &AppHandle, app: &Arc<App>) -> tauri::Result<Tray> {
                     app.listen(on);
                 }
                 "dictate" | "typing" => app.show_main(Some(&id)),
+                "last" => {
+                    let text = app.state.lock().unwrap().typed.clone();
+                    if !text.is_empty() {
+                        app.copy(&text);
+                    }
+                }
                 _ => app.show_main(None),
             });
         })
         .on_tray_icon_event(move |_, e| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+            if cfg!(windows) && matches!(e, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }) {
                 b.show_main(None);
             }
         })
         .build(handle)?;
-    Ok(Tray { icon, listen, dictate, typing, open, quit })
+    Ok(Tray { icon, listen, dictate, typing, last, open, quit })
 }

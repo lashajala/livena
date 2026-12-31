@@ -1,3 +1,5 @@
+if (MAC) $("keyboard").innerHTML = '<b style="width:36px">fn</b><b style="width:58px" data-key="Left Control">control</b><b style="width:52px" data-key="Left Option">option</b><b style="width:70px">command</b><b style="flex:1"></b><b style="width:70px" data-key="Right Command">command</b><b style="width:52px" data-key="Right Option">option</b>';
+
 let state = { lang: "en", key_name: "Left Ctrl", listening: false, dictating: false };
 
 // ---- pages
@@ -5,6 +7,7 @@ function openPage(name) {
   for (const p of ["listen", "dictate", "typing"]) $("page-" + p).hidden = p !== name;
   for (const t of document.querySelectorAll(".tab")) t.dataset.page === name ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current");
   if (name !== "typing") pick(false);
+  else checkAllowed();
   if (name !== "dictate" && state.dictating) invoke("dictate", { on: false });
 }
 for (const t of document.querySelectorAll(".tab")) t.onclick = () => openPage(t.dataset.page);
@@ -17,9 +20,9 @@ function draw() {
   $("listen-label").textContent = state.listening ? words.listenOn : words.listenOff;
   label($("listen"), $("listen-label").textContent);
   drawDictate();
-  const ctrls = { "Left Ctrl": $("keyboard").firstChild, "Right Ctrl": $("keyboard").lastChild };
-  $("keyboard").hidden = !ctrls[state.key_name];
-  for (const name in ctrls) ctrls[name].classList.toggle("hot", name === state.key_name);
+  const row = [...$("keyboard").children];
+  $("keyboard").hidden = !row.some((k) => k.dataset.key === state.key_name);
+  for (const k of row) k.classList.toggle("hot", k.dataset.key === state.key_name);
   $("keyboard").setAttribute("aria-label", words.keyPicture.replace("{key}", keyName(state.key_name)));
   $("one-key").hidden = !$("keyboard").hidden;
   $("one-key").replaceChildren(...state.key_name.split(" + ").map((name) => {
@@ -30,6 +33,7 @@ function draw() {
   }));
   $("step2").textContent = words.step2.replace("{key}", keyName(state.key_name));
   $("change").textContent = picking ? words.cancel : words.changeKey;
+  drawAllowed();
   $("change-note").textContent = picking ? words.pressKey : refused ? words.keyRefused : "";
 }
 
@@ -89,6 +93,33 @@ function pick(yes) {
 $("change").onclick = (e) => { e.currentTarget.blur(); pick(!picking); };
 on("picked", ({ payload: name }) => { picking = false; refused = name === ""; draw(); });
 addEventListener("blur", () => { if (picking) pick(false); });
+
+// What the user still has to allow; on Windows nothing (null).
+let allowed = null;
+function drawAllowed() {
+  const works = !allowed || (allowed.microphone && allowed.keys), all = works && (!allowed || allowed.typing);
+  $("allow").hidden = all;
+  $("typing-foot").hidden = !all;
+  $("keyboard").classList.toggle("away", !works);
+  $("one-key").classList.toggle("away", !works);
+  $("steps").hidden = $("change-row").hidden = !works;
+  for (const e of document.querySelectorAll("#allow .first")) e.hidden = works;
+  if (all) return;
+  $("allow-typing").textContent = words.allowTyping.replace("{name}", allowed.typing_name);
+  for (const b of document.querySelectorAll("[data-ask]")) {
+    const yes = allowed[b.dataset.ask];
+    b.disabled = yes;
+    b.classList.toggle("yes", yes);
+    b.textContent = yes ? words.isAllowed : words.allow;
+  }
+}
+async function checkAllowed() {
+  if (!MAC || $("page-typing").hidden) return;
+  allowed = await invoke("allowed");
+  drawAllowed();
+}
+if (MAC) setInterval(checkAllowed, 1000); // the answer is given in System Settings
+for (const b of document.querySelectorAll("[data-ask]")) b.onclick = () => invoke("ask", { what: b.dataset.ask });
 
 on("shared", ({ payload }) => { state = payload; if (!state.dictating) ending = false; draw(); });
 on("page", ({ payload }) => openPage(payload));

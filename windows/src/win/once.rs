@@ -33,6 +33,6 @@ pub fn complain(text: &str) {
     unsafe { MessageBoxW(None, &HSTRING::from(text), w!("Livena"), MB_ICONERROR) };
 }
 
-pub fn windows_is_georgian() -> bool {
+pub fn is_georgian() -> bool {
     unsafe { GetUserDefaultUILanguage() & 0x3FF == 0x37 }
 }

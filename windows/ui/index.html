@@ -45,18 +45,25 @@
 
   <main id="page-typing" hidden>
     <div class="head"><h1 data-w="typing"></h1><p data-w="typingHint"></p></div>
-    <div id="keyboard" class="keys" role="img"><b style="width:56px">Ctrl</b><b style="width:40px"></b><b style="width:46px">Alt</b><b style="flex:1"></b><b style="width:46px">Alt</b><b style="width:40px"></b><b style="width:56px">Ctrl</b></div>
+    <div id="keyboard" class="keys" role="img"><b style="width:56px" data-key="Left Ctrl">Ctrl</b><b style="width:40px"></b><b style="width:46px">Alt</b><b style="flex:1"></b><b style="width:46px">Alt</b><b style="width:40px"></b><b style="width:56px" data-key="Right Ctrl">Ctrl</b></div>
     <div id="one-key" class="keys" hidden></div>
-    <ol>
+    <ol id="steps">
       <li><span data-w="step1"></span></li>
       <li><span id="step2"></span></li>
       <li><span data-w="step3"></span></li>
     </ol>
-    <div class="change">
+    <div class="change" id="change-row">
       <button type="button" class="soft" id="change"></button>
       <p id="change-note" role="status"></p>
     </div>
-    <p class="foot" data-w="typingFoot"></p>
+    <div id="allow" hidden>
+      <p class="first" data-w="allowHint"></p>
+      <div class="first"><span data-w="allowMicrophone"></span><button type="button" class="soft" data-ask="microphone"></button></div>
+      <div class="first"><span data-w="allowKeys"></span><button type="button" class="soft" data-ask="keys"></button></div>
+      <div><span id="allow-typing"></span><button type="button" class="soft" data-ask="typing"></button></div>
+      <p class="first" data-w="allowNote"></p>
+    </div>
+    <p class="foot" id="typing-foot" data-w="typingFoot"></p>
   </main>
 </div>
 </body>

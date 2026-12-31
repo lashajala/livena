@@ -1,8 +1,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 fn main() {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     livena::app::run();
-    #[cfg(not(windows))]
-    eprintln!("Livena for Windows runs on Windows only.");
+    #[cfg(not(any(windows, target_os = "macos")))]
+    eprintln!("Livena for computers runs on Windows and Mac only.");
 }

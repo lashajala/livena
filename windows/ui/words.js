@@ -55,6 +55,48 @@ const WORDS = {
   },
 };
 
+// What is different on a Mac. The names in System Settings stay English: macOS has no Georgian.
+const MAC = navigator.userAgent.includes("Macintosh");
+const ON_MAC = {
+  en: {
+    listenFoot: "The first time, macOS asks whether Livena may record the sound of other apps: allow it. The sound never leaves this Mac.",
+    typingHint: "Speak Georgian straight into the text field of any app.", typingFoot: "The sound never leaves this Mac.",
+    pressKey: "Press a key, such as right Option…",
+    keyRefused: "That one can't be used. Try Control, Option, right Command, right Shift, or F13 to F20.",
+    keys: {}, pasted: "Copied. Press ⌘V to paste it.",
+    allowHint: "macOS needs your permission for three things. Press Allow, then turn on Livena in System Settings.",
+    allowMicrophone: "Microphone: to hear you", allowKeys: "Input Monitoring: to notice when you hold the key",
+    allowTyping: "{name}: to type into other apps",
+    allowNote: "macOS warns strongly about the last one. Without it, Livena copies the text and you paste it. If one stays off, quit Livena and open it again.",
+    allow: "Allow", isAllowed: "✓ Allowed",
+    errors: {
+      ...WORDS.en.errors,
+      microphone: "macOS does not let Livena use the microphone. Turn it on in System Settings, Privacy & Security, Microphone.",
+      notallowed: "No sound reaches Livena. If something is playing, allow Livena in System Settings, Privacy & Security, Screen & System Audio Recording.",
+    },
+  },
+  ka: {
+    listenFoot: "პირველად macOS გკითხავთ, შეუძლია თუ არა Livena-ს სხვა აპების ხმის ჩაწერა: დართეთ ნება. ხმა კომპიუტერს არ ტოვებს.",
+    typingHint: "უკარნახეთ ქართულად პირდაპირ ნებისმიერი აპის ტექსტის ველში.",
+    pressKey: "დააჭირეთ ღილაკს, მაგალითად, მარჯვენა Option-ს…",
+    keyRefused: "ეს არ გამოდგება. სცადეთ Control, Option, მარჯვენა Command, მარჯვენა Shift ან F13-დან F20-მდე.",
+    keys: { "Left Control": "მარცხენა Control", "Right Control": "მარჯვენა Control", "Left Option": "მარცხენა Option", "Right Option": "მარჯვენა Option", "Right Command": "მარჯვენა Command", "Right Shift": "მარჯვენა Shift" },
+    pasted: "დაკოპირდა. ჩასასმელად დააჭირეთ ⌘V.",
+    allowHint: "საჭიროა სამი ნებართვა. დააჭირეთ „დაშვებას“, შემდეგ ჩართეთ Livena სისტემის პარამეტრებში (System Settings).",
+    allowMicrophone: "Microphone: რომ გისმინოთ", allowKeys: "Input Monitoring: რომ შეამჩნიოს, როცა ღილაკი გიჭირავთ",
+    allowTyping: "{name}: რომ სხვა აპებში აკრიფოს",
+    allowNote: "ბოლოზე macOS მკაცრად გაფრთხილებთ. მის გარეშე Livena ტექსტს დააკოპირებს და თქვენ ჩასვამთ. თუ რომელიმე არ ჩაირთო, დახურეთ Livena და თავიდან გახსენით.",
+    allow: "დაშვება", isAllowed: "✓ დაშვებულია",
+    errors: {
+      ...WORDS.ka.errors,
+      microphone: "macOS Livena-ს მიკროფონს არ აძლევს. ჩართეთ: System Settings, Privacy & Security, Microphone.",
+      notallowed: "Livena-მდე ხმა არ აღწევს. თუ რამე უკრავს, დაუშვით Livena: System Settings, Privacy & Security, Screen & System Audio Recording.",
+    },
+  },
+};
+if (MAC) for (const lang in WORDS) Object.assign(WORDS[lang], ON_MAC[lang]);
+document.documentElement.classList.toggle("mac", MAC);
+
 const { invoke } = window.__TAURI__.core;
 const { listen: on } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);

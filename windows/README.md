@@ -14,6 +14,17 @@ Build on Windows with Rust and Git Bash: `./get-model.sh`, `cargo build --releas
 -DOUT=target\Livena-Setup.exe installer.nsi`. GitHub Actions does the same on every push, and `tests/desktop/try.ps1` then
 uses the app on a Windows desktop and takes pictures. `cargo test` also runs on Linux.
 
+## On a Mac (a first test, not released)
+
+For Macs with an Apple chip and macOS 14.4 or newer. The same app, with `src/mac` in the place of `src/win`: sound through a
+Core Audio tap, the key through an event tap that only listens (so no combinations yet), typing through key events.
+`src/resample.rs` brings the sound to 16 kHz. The words that differ are in `ON_MAC` in `ui/words.js`.
+
+Build on a Mac: `./get-model.sh`, `cargo build --release`, `./mac/bundle.sh`, which makes `target/Livena.dmg`. GitHub Actions
+does the same, and `tests/mac/try.sh` then uses the app and takes pictures. The app is not signed with a certificate, so macOS
+blocks it the first time: open it once, then choose **Open Anyway** in System Settings, Privacy & Security. After an update the
+permissions have to be given again.
+
 `licenses.txt` holds the licenses of all libraries in the app. After a change of libraries, write it again with
 [cargo-about](https://github.com/EmbarkStudios/cargo-about): `cargo about generate about.hbs -o licenses.txt`.
 

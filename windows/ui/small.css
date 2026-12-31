@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; background: transparent; overflow: hidden; }
-body { font: 16px/22px "Segoe UI Variable Text", "Segoe UI", "Noto Sans Georgian", sans-serif; color: #FFF; user-select: none; cursor: default; }
+body { font: 16px/22px "Segoe UI Variable Text", "Segoe UI", -apple-system, "Noto Sans Georgian", sans-serif; color: #FFF; user-select: none; cursor: default; }
 p { margin: 0; }
 svg { display: block; flex: none; pointer-events: none; }
 .line { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }

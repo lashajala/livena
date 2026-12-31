@@ -1,6 +1,6 @@
 # For `cargo about`, which writes licenses.txt (see README.md).
 accepted = ["Apache-2.0", "MIT", "MPL-2.0", "BSD-3-Clause", "BSD-2-Clause", "ISC", "Zlib", "Unicode-3.0", "0BSD", "CC0-1.0", "BSL-1.0", "Unlicense", "Apache-2.0 WITH LLVM-exception"]
-targets = ["x86_64-pc-windows-msvc"]
+targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
 

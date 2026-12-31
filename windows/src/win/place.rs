@@ -5,34 +5,10 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// In real pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Rect {
-    pub x: i32,
-    pub y: i32,
-    pub w: i32,
-    pub h: i32,
-}
+pub use crate::rect::Rect;
 
-impl Rect {
-    /// `self` with the edges in `edge` ("n", "se", ...) moved by `by` from where they were in `from`. The other edges
-    /// stay, it never gets smaller than `least`, and the moved edges do not leave `free`.
-    pub fn dragged(self, from: Rect, edge: &str, by: (i32, i32), least: (i32, i32), free: Rect) -> Rect {
-        let (mut l, mut t, mut r, mut b) = (self.x, self.y, self.x + self.w, self.y + self.h);
-        if edge.contains('w') {
-            l = (from.x + by.0).max(free.x).min(r - least.0);
-        }
-        if edge.contains('e') {
-            r = (from.x + from.w + by.0).min(free.x + free.w).max(l + least.0);
-        }
-        if edge.contains('n') {
-            t = (from.y + by.1).max(free.y).min(b - least.1);
-        }
-        if edge.contains('s') {
-            b = (from.y + from.h + by.1).min(free.y + free.h).max(t + least.1);
-        }
-        Rect { x: l, y: t, w: r - l, h: b - t }
-    }
+pub fn handle(w: &tauri::WebviewWindow) -> tauri::Result<isize> {
+    Ok(w.hwnd()?.0 as isize)
 }
 
 pub fn mouse() -> (i32, i32) {
@@ -74,6 +50,11 @@ pub fn screen_of(w: isize) -> Screen {
 pub fn screen_at(x: i32, y: i32) -> Option<Screen> {
     let m = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) };
     (!m.is_invalid()).then(|| screen(m))
+}
+
+/// The screen of the program that will get what is typed.
+pub fn screen_for(target: isize) -> Screen {
+    screen_of(target)
 }
 
 pub fn where_is(w: isize) -> Rect {

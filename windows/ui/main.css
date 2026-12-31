@@ -15,7 +15,7 @@
 html, body { height: 100%; margin: 0; }
 body {
   display: flex; flex-direction: column; background: var(--ground); color: var(--ink); overflow: hidden;
-  font: 17px/25px "Segoe UI Variable Text", "Segoe UI", "Noto Sans Georgian", sans-serif; user-select: none; cursor: default;
+  font: 17px/25px "Segoe UI Variable Text", "Segoe UI", -apple-system, "Noto Sans Georgian", sans-serif; user-select: none; cursor: default;
 }
 button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -85,6 +85,20 @@ textarea:focus { outline: none; border-color: var(--brand); }
 ol { list-style: none; counter-reset: step; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 li { display: flex; align-items: center; gap: 14px; counter-increment: step; }
 li::before { content: counter(step); width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--brand-soft); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; }
+/* A Mac draws its own buttons for the window. */
+.mac header { padding-left: 88px; }
+.mac .frame { display: none; }
+.mac #language { margin-right: 14px; }
+.mac .keys b { font-size: 12px; font-weight: 500; }
+.mac #one-key b { font-size: 16px; }
+#allow { display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 22px; }
+.keys.away { display: none; }
+#allow p { font-size: 15px; line-height: 20px; color: var(--soft); }
+#allow div { display: flex; align-items: center; gap: 14px; }
+#allow span { flex: 1; text-wrap: pretty; }
+#allow button { height: 36px; min-width: 104px; flex: none; }
+#allow .yes { background: none; opacity: 1; color: var(--soft); }
+
 .change { flex: 1; display: flex; align-items: center; gap: 16px; }
 .change button { flex: none; white-space: nowrap; }
 .change p { font-size: 15px; line-height: 20px; }
