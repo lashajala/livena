@@ -22,7 +22,12 @@ function draw() {
   for (const name in ctrls) ctrls[name].classList.toggle("hot", name === state.key_name);
   $("keyboard").setAttribute("aria-label", words.keyPicture.replace("{key}", keyName(state.key_name)));
   $("one-key").hidden = !$("keyboard").hidden;
-  $("one-key").firstChild.textContent = keyName(state.key_name);
+  $("one-key").replaceChildren(...state.key_name.split(" + ").map((name) => {
+    const key = document.createElement("b");
+    key.className = "hot";
+    key.textContent = keyName(name);
+    return key;
+  }));
   $("step2").textContent = words.step2.replace("{key}", keyName(state.key_name));
   $("change").textContent = picking ? words.cancel : words.changeKey;
   $("change-note").textContent = picking ? words.pressKey : refused ? words.keyRefused : "";
@@ -82,7 +87,8 @@ function pick(yes) {
   draw();
 }
 $("change").onclick = (e) => { e.currentTarget.blur(); pick(!picking); };
-on("picked", ({ payload: name }) => { picking = false; refused = !name; draw(); });
+on("picked", ({ payload: name }) => { picking = false; refused = name === ""; draw(); });
+addEventListener("blur", () => { if (picking) pick(false); });
 
 on("shared", ({ payload }) => { state = payload; if (!state.dictating) ending = false; draw(); });
 on("page", ({ payload }) => openPage(payload));

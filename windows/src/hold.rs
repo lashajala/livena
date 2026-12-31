@@ -12,6 +12,8 @@ pub enum Action {
     Start,
     Finish,
     Cancel,
+    /// It was a short press or a shortcut after all; nothing had started.
+    Tap,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,7 +50,7 @@ impl Hold {
         match self.state {
             State::Waiting(_) => {
                 self.state = State::Shortcut;
-                None
+                Some(Action::Tap)
             }
             State::Speaking(since) if now - since < MOUSE => {
                 self.state = State::Shortcut;
@@ -74,7 +76,11 @@ impl Hold {
             if was != State::Idle {
                 self.state = State::Shortcut;
             }
-            return matches!(was, State::Speaking(_)).then_some(Action::Cancel);
+            return match was {
+                State::Speaking(_) => Some(Action::Cancel),
+                State::Waiting(_) => Some(Action::Tap),
+                _ => None,
+            };
         }
         match (down, self.state) {
             (true, State::Idle) => {
@@ -85,7 +91,11 @@ impl Hold {
             (false, was) => {
                 self.state = State::Idle;
                 self.others.clear();
-                matches!(was, State::Speaking(_)).then_some(Action::Finish)
+                match was {
+                    State::Speaking(_) => Some(Action::Finish),
+                    State::Waiting(_) => Some(Action::Tap),
+                    _ => None,
+                }
             }
         }
     }
@@ -100,7 +110,7 @@ impl Hold {
                 if !is_down(self.key) {
                     self.state = State::Idle;
                 }
-                alone.then_some(Action::Start)
+                Some(if alone { Action::Start } else { Action::Tap })
             }
             // The key-up was missed.
             State::Speaking(_) if !is_down(self.key) => {
@@ -146,10 +156,10 @@ mod tests {
     }
 
     #[test]
-    fn a_tap_does_nothing() {
+    fn a_short_press_is_a_tap() {
         let mut h = Hold::new(CTRL);
         h.event(CTRL, true, 0.0);
-        assert_eq!(h.event(CTRL, false, 0.1), None);
+        assert_eq!(h.event(CTRL, false, 0.1), Some(Action::Tap));
         assert_eq!(h.tick(0.4, |_| false), None);
     }
 
@@ -157,7 +167,7 @@ mod tests {
     fn ctrl_and_the_mouse_is_a_shortcut() {
         let mut h = Hold::new(CTRL);
         h.event(CTRL, true, 0.0);
-        assert_eq!(h.mouse(0.2), None);
+        assert_eq!(h.mouse(0.2), Some(Action::Tap));
         assert_eq!(h.tick(0.5, |k| k == CTRL), None);
         h.event(CTRL, false, 0.6);
         h.event(CTRL, true, 1.0);
@@ -180,7 +190,7 @@ mod tests {
     fn a_shortcut_stays_a_shortcut() {
         let mut h = Hold::new(CTRL);
         h.event(CTRL, true, 0.0);
-        assert_eq!(h.event(C, true, 0.1), None);
+        assert_eq!(h.event(C, true, 0.1), Some(Action::Tap));
         assert_eq!(h.event(C, false, 0.15), None);
         assert_eq!(h.tick(0.5, |k| k == CTRL), None); // still held after Ctrl + C
         assert_eq!(h.event(CTRL, false, 1.0), None);
@@ -203,7 +213,7 @@ mod tests {
         let mut h = Hold::new(CTRL);
         h.event(SHIFT, true, 0.0);
         h.event(CTRL, true, 0.1);
-        assert_eq!(h.tick(0.5, |_| true), None);
+        assert_eq!(h.tick(0.5, |_| true), Some(Action::Tap));
     }
 
     #[test]

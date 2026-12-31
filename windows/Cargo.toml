@@ -1,6 +1,6 @@
 [package]
 name = "livena"
-version = "0.2.1"
+version = "0.2.2"
 publish = false
 edition = "2024"
 description = "Georgian speech to text on Windows"

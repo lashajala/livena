@@ -446,6 +446,7 @@ impl App {
                 }
                 place::hide(self.bar);
             }
+            Action::Tap => {}
         }
     }
 
@@ -671,22 +672,23 @@ fn dictate(app: Livena, on: bool) {
 fn copy(app: Livena, text: String) {
     app.copy(&text);
 }
-/// Waits for a key press; the page hears "picked" with its name, or an empty one if the key cannot be used.
+/// Waits for a key or a combination; the page hears "picked" with its name, an empty one if it cannot be used, or null if
+/// Esc was pressed.
 #[tauri::command(async)]
 fn pick_key(app: Livena, on: bool) {
     if !on {
         return keys::pick_nothing();
     }
     let app = Arc::clone(&app);
-    keys::pick(move |key| {
-        let name = keys::name(key);
-        if name.is_some() {
+    keys::pick(move |choice| {
+        let name = choice.map(|key| keys::name(key).unwrap_or_default());
+        if let Some(key) = choice.filter(|_| name.as_ref().is_some_and(|n| !n.is_empty())) {
             app.state.lock().unwrap().settings.key = key;
             keys::use_key(key);
             app.save();
             app.tell_shared();
         }
-        let _ = app.handle.emit_to("main", "picked", name.unwrap_or_default());
+        let _ = app.handle.emit_to("main", "picked", name);
     });
 }
 #[tauri::command(async)]

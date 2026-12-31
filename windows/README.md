@@ -1,7 +1,7 @@
 # Livena for Windows
 
 Georgian speech to text on Windows 10 and 11, offline: **Listen** (what the computer plays, as text in a card on top of
-other programs), **Dictate** (microphone, then copy) and **Voice typing** (hold left Ctrl, or another key you choose, and
+other programs), **Dictate** (microphone, then copy) and **Voice typing** (hold left Ctrl, or another key or combination you choose, and
 speak into any text field).
 Rust with [Tauri](https://tauri.app); no .NET. The speech model is inside `Livena.exe`.
 
@@ -10,7 +10,7 @@ Rust with [Tauri](https://tauri.app); no .NET. The speech model is inside `Liven
 - `src/hold.rs`: tells holding the key from a shortcut. `src/mix.rs`: joins devices and fills in silence.
 - `src/win`: recording (WASAPI), the keyboard, typing into other programs, the clipboard, the small windows.
 
-Build on Windows with Rust and Git Bash: `./get-model.sh`, `cargo build --release`, then `makensis -DVERSION=0.2.1
+Build on Windows with Rust and Git Bash: `./get-model.sh`, `cargo build --release`, then `makensis -DVERSION=0.2.2
 -DOUT=target\Livena-Setup.exe installer.nsi`. GitHub Actions does the same on every push, and `tests/desktop/try.ps1` then
 uses the app on a Windows desktop and takes pictures. `cargo test` also runs on Linux.
 
