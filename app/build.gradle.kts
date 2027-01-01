@@ -19,7 +19,10 @@ android {
     }
     // The same key for every build, so that each installs over the last one.
     signingConfigs { getByName("debug") { storeFile = rootProject.file("debug.keystore") } }
-    buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }   // what people get: closed to debuggers
+    buildTypes { release {   // what people get: closed to debuggers
+        signingConfig = signingConfigs.getByName("debug")
+        vcsInfo.include = false
+    } }
     androidResources { noCompress += "tzf" }   // the engine reads the model in place, see ModelFiles
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
@@ -37,6 +40,7 @@ dependencies {
     testImplementation("org.json:json:20250517")
 }
 tasks.withType<Test>().configureEach {
+    forkEvery = 1   // a library can be loaded only once in a process, and both test classes use the engine
     systemProperty("java.library.path", rootProject.file("build/host").path)
     testLogging.showStandardStreams = true
 }

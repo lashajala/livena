@@ -25,6 +25,7 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
     private var dictation: Dictation? = null
     private var words: Context = this
     private var light: RecordLight? = null
+    private var awake: StayAwake? = null
 
     private fun ready() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -33,6 +34,8 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
         val v = LayoutInflater.from(ContextThemeWrapper(this, R.style.App)).inflate(R.layout.keyboard, null)
         light?.still()
         light = RecordLight(v.findViewById(R.id.mic), v.findViewById(R.id.mic_halo))
+        awake?.show(false)
+        awake = StayAwake(v)
         view = v
         name(v)
         v.findViewById<View>(R.id.mic).setOnClickListener { if (dictation == null) start() else stop() }
@@ -89,6 +92,7 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
         dictation?.cancel()   // the field is gone, there is nowhere to type
         dictation = null
         light?.show(false)
+        awake?.show(false)
     }
 
     private fun start() {
@@ -121,6 +125,7 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
         val v = view ?: return
         line(v, status, text)
         light?.show(on && dictation?.recording == true)
+        awake?.show(on)
         v.findViewById<ImageButton>(R.id.mic).run {
             setImageResource(if (on) R.drawable.ic_stop else R.drawable.ic_mic)
             contentDescription = words.getString(if (on) R.string.stop else R.string.speak)

@@ -132,21 +132,17 @@
             android:gravity="center_horizontal"
             android:orientation="vertical">
 
-            <EditText
-                android:id="@+id/dictated"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:background="@drawable/panel"
-                android:gravity="top"
-                android:hint="@string/dictated_hint"
-                android:inputType="textMultiLine|textCapSentences"
-                android:lineSpacingMultiplier="1.2"
-                android:minHeight="180dp"
-                android:padding="20dp"
-                android:textColor="@color/ink"
-                android:textColorHint="@color/ink_soft"
-                android:textSize="19sp" />
+            <!-- Keeps its size when the text gets long, so the record button stays where it is. -->
+            <ge.transcribe.TextBox
+                android:id="@+id/dictated_box"
+                style="@style/Box"
+                android:minHeight="180dp">
+
+                <EditText
+                    android:id="@+id/dictated"
+                    style="@style/BoxText"
+                    android:hint="@string/dictated_hint" />
+            </ge.transcribe.TextBox>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -249,20 +245,17 @@
                 android:textColor="@color/ink"
                 android:textSize="17sp" />
 
-            <EditText
-                android:id="@+id/try_it"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+            <ge.transcribe.TextBox
+                android:id="@+id/try_box"
+                style="@style/Box"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/panel"
-                android:hint="@string/try_it"
-                android:inputType="textMultiLine|textCapSentences"
-                android:minHeight="96dp"
-                android:gravity="top"
-                android:padding="20dp"
-                android:textColor="@color/ink"
-                android:textColorHint="@color/ink_soft"
-                android:textSize="19sp" />
+                android:minHeight="88dp">
+
+                <EditText
+                    android:id="@+id/try_it"
+                    style="@style/BoxText"
+                    android:hint="@string/try_it" />
+            </ge.transcribe.TextBox>
 
             <TextView
                 android:id="@+id/choose"
