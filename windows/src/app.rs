@@ -123,10 +123,14 @@ struct Speaking {
 struct State {
     settings: Settings,
     listening: Option<Listening>,
+    /// Listen was started, and waits for the model. None again if it was stopped before that.
+    starting: Option<u32>,
     card: Card,
     /// Several can be open: the last words of one are still being written while the next is spoken. The last one has the bar.
     typing: Vec<Speaking>,
     bar: Bar,
+    /// What could not be typed, and is in the clipboard, while the bar belongs to a newer one: told when that ends.
+    untyped: String,
     dictating: Option<Speaking>,
     /// Where the card and the mouse were when someone began to drag its edge.
     resizing: Option<(Rect, (i32, i32))>,
@@ -231,7 +235,11 @@ impl App {
     fn listen(self: &Arc<Self>, on: bool) {
         let (id, app) = (self.id(), self.clone());
         if !on {
-            let was = self.state.lock().unwrap().listening.take();
+            let was = {
+                let mut s = self.state.lock().unwrap();
+                s.starting = None;
+                s.listening.take()
+            };
             if was.is_some() {
                 self.remember_card();
             }
@@ -239,23 +247,32 @@ impl App {
             place::hide(self.card);
             return self.tell_shared();
         }
-        if self.state.lock().unwrap().listening.is_some() {
-            return;
+        {
+            let mut s = self.state.lock().unwrap();
+            if s.listening.is_some() || s.starting.is_some() {
+                return;
+            }
+            s.starting = Some(id);
+            s.card = Card { mood: "loading", ..Card::default() };
         }
-        self.state.lock().unwrap().card = Card { mood: "loading", ..Card::default() };
         self.tell_card();
         self.place_card();
         place::show(self.card);
         std::thread::spawn(move || {
-            let models = match models() {
-                Ok(m) => m,
-                Err(e) => return app.card_failed(Trouble { why: "other", detail: e }),
-            };
+            let models = models();
             let (a, b) = (app.clone(), app.clone());
             let mut s = app.state.lock().unwrap();
-            if s.listening.is_some() {
-                return;
+            if s.starting != Some(id) {
+                return; // stopped while the model was loading
             }
+            s.starting = None;
+            let models = match models {
+                Ok(m) => m,
+                Err(e) => {
+                    drop(s);
+                    return app.card_failed(Trouble { why: "other", detail: e });
+                }
+            };
             let transcriber = Arc::new(Transcriber::new(models, move |h| a.card_heard(id, h)));
             let to = transcriber.clone();
             let capture = Capture::start(Source::Computer, move |x| to.push(x), move |p| b.card_failed(trouble(p, Source::Computer)));
@@ -472,14 +489,17 @@ impl App {
         std::thread::spawn(move || {
             let models = match models() {
                 Ok(m) => m,
-                Err(e) => return app.type_failed(id, Trouble { why: "other", detail: e }),
+                Err(e) => {
+                    app.type_failed(id, Trouble { why: "other", detail: e });
+                    return app.type_end(id, Some("error"));
+                }
             };
             let (a, b) = (app.clone(), app.clone());
             let mut said = String::new();
             let transcriber = Transcriber::new(models, move |h| a.type_heard(id, into, &mut said, h));
             let mut s = app.state.lock().unwrap();
-            // Let go while the model was loading: then nothing was recorded, and this ends it.
-            if s.bar.mood != "loading" || s.typing.last().is_none_or(|t| t.id != id) {
+            // Let go or cancelled while the model was loading or the bar appeared: then nothing was recorded, and this ends it.
+            if s.bar.mood != "loading" || s.typing.last().is_none_or(|t| t.id != id || t.cancelled) {
                 return;
             }
             let capture = Capture::start(Source::Microphone, move |x| transcriber.push(x), move |p| b.type_failed(id, trouble(p, Source::Microphone)));
@@ -520,13 +540,23 @@ impl App {
                 if said.is_empty() {
                     return self.type_end(id, Some(if failed { "error" } else { "nospeech" }));
                 }
-                // The space is for what is typed next.
-                if typing::type_text(&format!("{said} "), into) {
-                    self.type_end(id, None);
-                } else {
-                    self.copy(said);
-                    self.type_end(id, Some("copied"));
+                // What was said before this is typed first.
+                while self.state.lock().unwrap().typing.first().is_some_and(|t| t.id != id) {
+                    std::thread::sleep(Duration::from_millis(20));
                 }
+                let speaking = || self.state.lock().unwrap().typing.last().is_some_and(|t| t.id != id && t.capture.is_some());
+                // The space is for what is typed next.
+                let rest = typing::type_text(&format!("{said} "), into, speaking);
+                if rest.trim().is_empty() {
+                    return self.type_end(id, None);
+                }
+                let untyped = {
+                    let mut s = self.state.lock().unwrap();
+                    s.untyped = joined(&s.untyped, rest.trim());
+                    s.untyped.clone()
+                };
+                self.copy(&untyped);
+                self.type_end(id, None);
             }
         }
     }
@@ -543,8 +573,8 @@ impl App {
         self.tell_bar();
     }
 
-    /// The bar goes away, after a last word to read if there is one.
-    fn type_end(&self, id: u32, last: Option<&'static str>) {
+    /// The bar goes away, after a last word to read if there is one. That some text is only in the clipboard comes first.
+    fn type_end(&self, id: u32, mut last: Option<&'static str>) {
         {
             let mut s = self.state.lock().unwrap();
             let newest = s.typing.last().is_some_and(|t| t.id == id);
@@ -552,11 +582,19 @@ impl App {
             if !newest {
                 return;
             }
+            let untyped = std::mem::take(&mut s.untyped);
+            if !untyped.is_empty() {
+                s.bar.text = untyped;
+                last = Some("copied");
+            }
             if let Some(mood) = last {
                 s.bar.mood = mood;
             }
         }
         self.tell_bar();
+        if last == Some("copied") {
+            place::show(self.bar); // hidden if the newest one was cancelled
+        }
         if let Some(mood) = last {
             std::thread::sleep(Duration::from_millis(if mood == "nospeech" { 1200 } else { 4500 }));
         }

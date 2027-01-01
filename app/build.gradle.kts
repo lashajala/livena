@@ -12,13 +12,17 @@ android {
         applicationId = "ge.transcribe"   // the first name; a new id would install as a second app
         minSdk = 29          // first Android with playback capture
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.6.2"
         // Phones are arm64. Build with -PwithX86 to add the emulator library.
         ndk { abiFilters += if (project.hasProperty("withX86")) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a") }
     }
-    // Kept with the project so that every build installs over the last one. Test builds only.
+    // The same key for every build, so that each installs over the last one.
     signingConfigs { getByName("debug") { storeFile = rootProject.file("debug.keystore") } }
+    buildTypes { release {   // what people get: closed to debuggers
+        signingConfig = signingConfigs.getByName("debug")
+        vcsInfo.include = false
+    } }
     androidResources { noCompress += "tzf" }   // the engine reads the model in place, see ModelFiles
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
@@ -36,6 +40,7 @@ dependencies {
     testImplementation("org.json:json:20250517")
 }
 tasks.withType<Test>().configureEach {
+    forkEvery = 1   // a library can be loaded only once in a process, and both test classes use the engine
     systemProperty("java.library.path", rootProject.file("build/host").path)
     testLogging.showStandardStreams = true
 }

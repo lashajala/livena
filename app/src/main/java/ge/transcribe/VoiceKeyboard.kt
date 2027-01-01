@@ -25,6 +25,8 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
     private var dictation: Dictation? = null
     private var words: Context = this
     private var light: RecordLight? = null
+    private var awake: StayAwake? = null
+    private val typed = Typed()
 
     private fun ready() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -33,14 +35,22 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
         val v = LayoutInflater.from(ContextThemeWrapper(this, R.style.App)).inflate(R.layout.keyboard, null)
         light?.still()
         light = RecordLight(v.findViewById(R.id.mic), v.findViewById(R.id.mic_halo))
+        awake?.show(false)
+        awake = StayAwake(v)
         view = v
         name(v)
         v.findViewById<View>(R.id.mic).setOnClickListener { if (dictation == null) start() else stop() }
         v.findViewById<View>(R.id.back).setOnClickListener { goBack() }
         v.findViewById<View>(R.id.enter).setOnClickListener { enter() }
+        v.findViewById<View>(R.id.undo).setOnClickListener { currentInputConnection?.let(typed::undo); showUndo() }
+        showUndo()
         val delete = v.findViewById<View>(R.id.delete)
         val again = object : Runnable {
-            override fun run() { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); delete.postDelayed(this, 60) }
+            override fun run() {
+                if (!isInputViewShown) return   // the keyboard closed with the finger still down
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                delete.postDelayed(this, 60)
+            }
         }
         delete.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
         delete.setOnLongClickListener { again.run(); true }
@@ -64,7 +74,8 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
     /** Takes the language chosen in the app; all other words on the keyboard come from [show]. */
     private fun name(v: View) {
         words = Lang.wrap(this)
-        for ((id, text) in listOf(R.id.back to R.string.key_back, R.id.delete to R.string.key_delete, R.id.enter to R.string.key_enter))
+        for ((id, text) in listOf(R.id.back to R.string.key_back, R.id.undo to R.string.undo,
+            R.id.delete to R.string.key_delete, R.id.enter to R.string.key_enter))
             v.findViewById<View>(id).contentDescription = words.getString(text)
     }
 
@@ -75,6 +86,8 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
         if (restarting && dictation != null) return
         dictation?.cancel()
         dictation = null
+        typed.forget()
+        showUndo()
         // The language may have been changed in the app since the keys were made.
         view?.let(::name)
         if (isPassword(info)) show(words.getString(R.string.type_password), "", false) else start()
@@ -85,6 +98,7 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
         dictation?.cancel()   // the field is gone, there is nowhere to type
         dictation = null
         light?.show(false)
+        awake?.show(false)
     }
 
     private fun start() {
@@ -103,20 +117,23 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
     override fun onListening() = show(words.getString(R.string.type_speak), null, dictation != null)
     override fun onLive(text: String) = show(words.getString(R.string.listening), text, true)
     override fun onPhrase(text: String) {
-        // A space first if the cursor stands right after a word.
-        val before = currentInputConnection?.getTextBeforeCursor(1, 0)
-        val gap = if (before.isNullOrEmpty() || before[0].isWhitespace()) "" else " "
-        currentInputConnection?.commitText(gap + text, 1)
+        currentInputConnection?.let { typed.type(text, it) }
+        showUndo()
         show(words.getString(R.string.type_speak), "", true)
     }
     override fun onError(message: String) { dictation = null; show(message, "", false) }
     override fun onEnd() { dictation = null; show(words.getString(R.string.type_off), "", false) }
+
+    private fun showUndo() {
+        view?.findViewById<View>(R.id.undo)?.run { isEnabled = typed.any; alpha = if (typed.any) 1f else 0.4f }
+    }
 
     /** [text] null keeps what is shown. */
     private fun show(status: String, text: String?, on: Boolean) {
         val v = view ?: return
         line(v, status, text)
         light?.show(on && dictation?.recording == true)
+        awake?.show(on)
         v.findViewById<ImageButton>(R.id.mic).run {
             setImageResource(if (on) R.drawable.ic_stop else R.drawable.ic_mic)
             contentDescription = words.getString(if (on) R.string.stop else R.string.speak)

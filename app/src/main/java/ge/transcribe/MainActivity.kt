@@ -26,16 +26,19 @@ class MainActivity : Activity(), Dictation.Listener {
     private enum class Mode(val tab: Int) { LISTEN(R.id.tab_listen), DICTATE(R.id.tab_dictate), KEYBOARD(R.id.tab_keyboard) }
 
     private var mode = Mode.LISTEN
+    private var keyboardOpen = false
     private var dictation: Dictation? = null
     private var dictatedBefore = ""
     private var cleared = ""   // what Undo brings back
     private lateinit var dictated: EditText
+    private lateinit var box: TextBox
     private lateinit var steps: LinearLayout
     private lateinit var audio: Step
     private lateinit var overlay: Step
     private lateinit var keyboard: Step
     private lateinit var listenLight: RecordLight
     private lateinit var micLight: RecordLight
+    private lateinit var awake: StayAwake
 
     /** One setup card: open with its button while it is the current one, a single line with a check when done. */
     private inner class Step(name: String, private val why: String, private val action: String, click: () -> Unit) {
@@ -71,6 +74,7 @@ class MainActivity : Activity(), Dictation.Listener {
             screen.setOnApplyWindowInsetsListener { v, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets.isVisible(WindowInsets.Type.ime()).let { if (it != keyboardOpen) { keyboardOpen = it; refresh() } }
                 WindowInsets.CONSUMED
             }
         }
@@ -106,6 +110,8 @@ class MainActivity : Activity(), Dictation.Listener {
         }
 
         dictated = findViewById(R.id.dictated)
+        box = findViewById(R.id.dictated_box)
+        awake = StayAwake(box)
         findViewById<View>(R.id.mic).setOnClickListener { if (dictation == null) startDictation() else stopDictation() }
         findViewById<View>(R.id.dictate_copy).setOnClickListener { TextOut.copy(this, dictated.text) }
         findViewById<View>(R.id.dictate_share).setOnClickListener { TextOut.share(this, dictated.text) }
@@ -146,7 +152,9 @@ class MainActivity : Activity(), Dictation.Listener {
 
     private fun startDictation() {
         dictatedBefore = dictated.text.toString().trimEnd()
+        dictated.clearFocus()
         dictated.isEnabled = false   // the text changes by itself now
+        box.toEnd()
         dictation = Dictation(this, this)
         micLabel(true, getString(R.string.mic_starting))
     }
@@ -181,6 +189,7 @@ class MainActivity : Activity(), Dictation.Listener {
     private fun showDictated(text: String) {
         dictated.setText(if (dictatedBefore.isEmpty()) text else "$dictatedBefore $text")
         dictated.setSelection(dictated.length())
+        if (dictation != null) awake.show(true)
     }
 
     private fun micLabel(on: Boolean, label: String) {
@@ -188,6 +197,7 @@ class MainActivity : Activity(), Dictation.Listener {
         findViewById<View>(R.id.language).visibility = if (on) View.INVISIBLE else View.VISIBLE
         findViewById<TextView>(R.id.mic_label).text = label
         micLight.show(on && dictation?.recording == true)
+        awake.show(on)
         findViewById<ImageButton>(R.id.mic).run {
             setImageResource(if (on) R.drawable.ic_stop else R.drawable.ic_mic)
             contentDescription = getString(if (on) R.string.stop else R.string.speak)
@@ -226,6 +236,7 @@ class MainActivity : Activity(), Dictation.Listener {
         val running = CaptureService.running
         steps.visible(!ready)
         findViewById<View>(R.id.ready).visible(ready && listen)
+        findViewById<View>(R.id.hint).visible(!keyboardOpen)   // leaves its room to the text
         findViewById<TextView>(R.id.hint).text = when {
             mode == Mode.DICTATE -> getString(R.string.hint_dictate)
             typing -> getString(R.string.hint_keyboard)
@@ -238,7 +249,7 @@ class MainActivity : Activity(), Dictation.Listener {
         }
         findViewById<TextView>(R.id.toggle_label).text = if (running) getString(R.string.toggle_on) else getString(R.string.toggle_off)
         findViewById<TextView>(R.id.footer).run {
-            visible(!(running && listen))
+            visible(!(running && listen) && !keyboardOpen)
             text = if (ready && listen) getString(R.string.footer_listen)
                 else getString(R.string.footer)
         }

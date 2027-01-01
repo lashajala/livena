@@ -1,6 +1,7 @@
 package ge.transcribe
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -43,7 +44,8 @@ class TranscriberTest {
     @Test fun aDamagedModelIsRefused() {
         val f = files()
         val half = f.speech.duplicate().apply { limit(capacity() / 2) }.slice()
-        assertTrue(runCatching { TinyAsr.load(half, f.detector) }.isFailure)
+        TinyAsr.free(TinyAsr.load(f.speech, f.detector))   // the whole one is fine
+        assertThrows(IllegalStateException::class.java) { TinyAsr.load(half, f.detector) }
     }
 
     @Test fun theOldDownloadIsRemoved() {

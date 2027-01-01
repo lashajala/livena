@@ -4,11 +4,18 @@ import android.Manifest
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Insets
+import android.graphics.Rect
 import android.os.Looper
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -21,6 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSettings
 import java.io.File
+import java.time.Duration
 
 /** Draws the screens to app/build/screens, to look at them without a phone. */
 @RunWith(RobolectricTestRunner::class)
@@ -64,6 +72,126 @@ class ScreensTest {
         finishSetup()
         main("dictate", R.id.tab_dictate) { it.onPhrase("გამარჯობა!"); it.onLive("დღეს საღამოს შვიდ საათზე შევხვდეთ?")
             assertEquals("გამარჯობა! დღეს საღამოს შვიდ საათზე შევხვდეთ?", it.findViewById<TextView>(R.id.dictated).text.toString()) }
+    }
+
+    /** However long the text gets, the box and the record button stay where they are, and the text scrolls. */
+    @Test fun dictateLong() {
+        finishSetup()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
+        fun <T : View> view(id: Int): T = c.get().findViewById(id)
+        fun settle() = shadowOf(Looper.getMainLooper()).idle()
+        fun place(id: Int) = Rect().also { view<View>(id).getGlobalVisibleRect(it) }
+        view<View>(R.id.tab_dictate).performClick(); settle()
+        val box = view<TextBox>(R.id.dictated_box)
+        val before = listOf(R.id.dictated_box, R.id.mic).map(::place)
+        fun same() { settle(); assertEquals(before, listOf(R.id.dictated_box, R.id.mic).map(::place))
+            assertEquals(false, view<View>(R.id.screen).canScrollVertically(1)) }
+        val long = "ახალი წელი თუ დამდეგი, რა მნიშვნელობა აქვს, გილოცავთ ორივეს, მრავალს დაესწარით. ".repeat(12).trim()
+        c.get().onPhrase(long); same()
+        save(c.get().window.decorView, "dictate-long")
+        assertEquals(true, box.canScrollVertically(-1)); assertEquals(false, box.canScrollVertically(1))   // the newest words
+        c.get().onLive(long); same()
+        assertEquals(false, box.canScrollVertically(1))
+        box.scrollTo(0, 50); c.get().onLive("$long $long"); same()
+        assertEquals(50, box.scrollY)                              // unless the user scrolled back
+        box.toEnd(); same()
+        assertEquals(false, box.canScrollVertically(1))
+        view<View>(R.id.dictate_clear).performClick(); same()
+        assertEquals(0, box.scrollY)
+    }
+
+    /** The same on the Keyboard page, with and without the Livena keyboard: its box scrolls, not the page. */
+    @Test @Config(qualifiers = "+ka") fun tryLong() {
+        finishSetup()
+        shadowOf(app.getSystemService(InputMethodManager::class.java)).setEnabledInputMethodInfoList(
+            listOf(InputMethodInfo(app.packageName, ".VoiceKeyboard", "Geo", null)))
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun settle() = shadowOf(Looper.getMainLooper()).idle()
+        val box = a.findViewById<View>(R.id.try_box); val text = a.findViewById<TextView>(R.id.try_it)
+        a.findViewById<View>(R.id.tab_keyboard).performClick(); settle()
+        fun bars(keyboard: Int) {
+            val i = WindowInsets.Builder().setInsets(WindowInsets.Type.statusBars(), Insets.of(0, 32 * 2, 0, 0))
+                .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, keyboard * 2)).setVisible(WindowInsets.Type.ime(), keyboard > 0)
+            a.findViewById<View>(R.id.screen).dispatchApplyWindowInsets(i.build()); settle()
+        }
+        for (keyboard in listOf(0, 114 + 48)) {
+            text.text = ""; bars(keyboard)
+            val before = Rect().also(box::getGlobalVisibleRect)
+            save(a.window.decorView, "try-$keyboard")
+            text.requestFocus(); text.append("გამარჯობა, როგორ ხარ? ".repeat(40)); settle()
+            save(a.window.decorView, "try-long-$keyboard")
+            assertEquals(before, Rect().also(box::getGlobalVisibleRect))
+            for (way in listOf(-1, 1)) assertEquals(false, a.findViewById<View>(R.id.screen).canScrollVertically(way))
+            assertEquals(true, box.canScrollVertically(-1)); assertEquals(false, box.canScrollVertically(1))   // the cursor, at the end
+        }
+    }
+
+    /** With little room, as when the phone lies on its side, the whole screen scrolls, but the box is still not taller for long text. */
+    @Test @Config(qualifiers = "w892dp-h412dp-land-xhdpi") fun dictateSideways() {
+        finishSetup()
+        main("dictate-sideways", R.id.tab_dictate) {
+            it.onPhrase("გამარჯობა, როგორ ხარ? ".repeat(100))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(180 * 2, it.findViewById<View>(R.id.dictated_box).height)
+            assertEquals(true, it.findViewById<View>(R.id.screen).canScrollVertically(1))
+        }
+    }
+
+    /** A finger scrolls the text, not the screen, also while dictation has the text locked. */
+    @Test @Config(qualifiers = "w892dp-h412dp-land-xhdpi") fun dictateTouch() {
+        finishSetup()
+        main("x", R.id.tab_dictate) {
+            it.onPhrase("გამარჯობა, როგორ ხარ? ".repeat(100))
+            it.findViewById<View>(R.id.dictated).isEnabled = false
+            shadowOf(Looper.getMainLooper()).idle()
+            val box = it.findViewById<View>(R.id.dictated_box); val screen = it.findViewById<View>(R.id.screen)
+            val end = box.scrollY
+            val at = Rect().also(box::getGlobalVisibleRect)
+            for (step in 0..10) {
+                val what = when (step) { 0 -> MotionEvent.ACTION_DOWN; 10 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                it.dispatchTouchEvent(MotionEvent.obtain(0, step * 50L, what, at.exactCenterX(), at.top + 50f + minOf(step, 9) * 20, 0))
+            }
+            assertEquals(true, box.scrollY < end - 50)
+            assertEquals(0, screen.scrollY)
+        }
+    }
+
+    /** The phone does not lock by itself during dictation, in the app and with the keyboard. */
+    @Test fun awake() {
+        finishSetup()
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val box = a.findViewById<View>(R.id.dictated_box)
+        a.findViewById<View>(R.id.tab_dictate).performClick()
+        assertEquals(false, box.keepScreenOn)
+        a.findViewById<View>(R.id.mic).performClick()
+        assertEquals(true, box.keepScreenOn)
+        box.keepScreenOn = false; a.onLive("გამარჯობა")
+        assertEquals(true, box.keepScreenOn)
+        a.onEnd()
+        assertEquals(false, box.keepScreenOn)
+
+        val k = Robolectric.buildService(VoiceKeyboard::class.java).create().get()
+        val v = k.onCreateInputView()
+        k.onStartInputView(EditorInfo(), false)
+        assertEquals(true, v.keepScreenOn)
+        v.keepScreenOn = false; k.onLive("გამარჯობა")
+        assertEquals(true, v.keepScreenOn)
+        k.onFinishInputView(true)
+        assertEquals(false, v.keepScreenOn)
+    }
+
+    /** It may lock again two minutes after the last new words. */
+    @Test fun awakeForgotten() {
+        finishSetup()
+        main("x") {
+            val v = it.findViewById<View>(R.id.screen)
+            fun pass(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+            val awake = StayAwake(v)
+            awake.show(true); pass(100); awake.show(true); pass(100)
+            assertEquals(true, v.keepScreenOn)
+            pass(30)
+            assertEquals(false, v.keepScreenOn)
+        }
     }
 
     /** Clear can be taken back, also after turning the phone, until there are new words. */
@@ -201,6 +329,21 @@ class ScreensTest {
         c.get().findViewById<View>(R.id.language).performClick()
         c.recreate()
         assertEquals("Listen", tab(c.get())); assertEquals("Copy", copy())
+    }
+
+    /** Undo takes back phrase by phrase, and nothing that was changed by hand. */
+    @Test fun undoKey() {
+        val field = EditText(app).apply { setText("ok"); setSelection(2) }
+        val c = object : BaseInputConnection(field, true) { override fun getEditable() = field.editableText }
+        val typed = Typed()
+        fun text() = field.text.toString()
+        typed.type("გამარჯობა.", c); typed.type("როგორ ხარ?", c)
+        assertEquals("ok გამარჯობა. როგორ ხარ?", text())
+        typed.undo(c); assertEquals("ok გამარჯობა.", text())
+        typed.undo(c); assertEquals("ok", text()); assertEquals(false, typed.any)
+        typed.undo(c); assertEquals("ok", text())
+        typed.type("ერთი", c); typed.type("ორი", c); c.deleteSurroundingText(1, 0)
+        typed.undo(c); assertEquals("ok ერთი ორ", text()); assertEquals(false, typed.any)
     }
 
     @Test fun keyboardLanguage() {
