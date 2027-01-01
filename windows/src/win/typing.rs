@@ -13,27 +13,41 @@ pub fn target() -> isize {
     unsafe { GetForegroundWindow().0 as isize }
 }
 
-/// Whether the text was typed. If not (another window came to the front, or Windows does not let us), nothing was.
-pub fn type_text(text: &str, into: isize) -> bool {
-    // With Ctrl still down the letters would be shortcuts.
-    let since = Instant::now();
+/// Returns what was not typed: nothing if all went well, else the rest from where another window came to the front, or
+/// where Windows did not let us. While `speaking`, someone holds the voice typing key for the next text: wait for them.
+pub fn type_text(text: &str, into: isize, speaking: impl Fn() -> bool) -> String {
+    let text: Vec<char> = text.chars().collect();
+    let mut typed = 0;
+    while typed < text.len() {
+        if typed > 0 {
+            std::thread::sleep(Duration::from_millis(8)); // slow programs lose keys that come all at once
+        }
+        if !no_modifiers(&speaking) || into == 0 || target() != into || (typed == 0 && !may_type_into(HWND(into as *mut _))) {
+            break;
+        }
+        let some = &text[typed..text.len().min(typed + 20)];
+        let mut units = [0; 2];
+        let keys: Vec<INPUT> = some.iter().flat_map(|c| c.encode_utf16(&mut units).to_vec()).flat_map(|u| [unicode(u, KEYEVENTF_UNICODE), unicode(u, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]).collect();
+        let mut sent = unsafe { SendInput(&keys, size_of::<INPUT>() as i32) } as usize;
+        let whole = sent == keys.len();
+        typed += some.iter().take_while(|c| { let n = c.len_utf16() * 2; let all = sent >= n; sent = sent.saturating_sub(n); all }).count();
+        if !whole {
+            break;
+        }
+    }
+    text[typed..].iter().collect()
+}
+
+/// Waits until Ctrl and the others are up: with Ctrl down the letters would be shortcuts. False: they stay down.
+fn no_modifiers(speaking: &impl Fn() -> bool) -> bool {
+    let mut since = Instant::now();
     while [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN].iter().any(|k| is_down(k.0 as u32)) {
-        if since.elapsed() > Duration::from_secs(20) {
+        if speaking() {
+            since = Instant::now();
+        } else if since.elapsed() > Duration::from_secs(20) {
             return false;
         }
         std::thread::sleep(Duration::from_millis(20));
-    }
-    if into == 0 || target() != into || !may_type_into(HWND(into as *mut _)) {
-        return false;
-    }
-    let keys: Vec<INPUT> = text.encode_utf16().flat_map(|c| [unicode(c, KEYEVENTF_UNICODE), unicode(c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]).collect();
-    for (i, some) in keys.chunks(40).enumerate() {
-        if i > 0 {
-            std::thread::sleep(Duration::from_millis(8)); // slow programs lose keys that come all at once
-        }
-        if unsafe { SendInput(some, size_of::<INPUT>() as i32) } == 0 && i == 0 {
-            return false;
-        }
     }
     true
 }

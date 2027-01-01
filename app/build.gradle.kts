@@ -17,8 +17,9 @@ android {
         // Phones are arm64. Build with -PwithX86 to add the emulator library.
         ndk { abiFilters += if (project.hasProperty("withX86")) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a") }
     }
-    // Kept with the project so that every build installs over the last one. Test builds only.
+    // The same key for every build, so that each installs over the last one.
     signingConfigs { getByName("debug") { storeFile = rootProject.file("debug.keystore") } }
+    buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }   // what people get: closed to debuggers
     androidResources { noCompress += "tzf" }   // the engine reads the model in place, see ModelFiles
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {

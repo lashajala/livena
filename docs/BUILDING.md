@@ -8,7 +8,7 @@ For Windows, see [windows/README.md](../windows/README.md).
 - `app/src/main/cpp/jni.c`: the bridge to tinyasr. Prebuilt in `jniLibs`; rebuild with `tools/build-native.sh`.
 - **Get the speech model first:** `tools/get-model.sh` puts it in `app/src/main/assets/ka-hy.tzf` (41 MB, ignored by git).
   Without it the app builds but cannot start listening. `tools/build-native.sh` also unpacks it.
-- Build: JDK 17+, Android SDK 36, Gradle 8.14: `gradle assembleDebug` (`-PwithX86` for an emulator).
+- Build: JDK 17+, Android SDK 36, Gradle 8.14: `gradle assembleRelease` (`-PwithX86` for an emulator).
 - Test: `tools/build-native.sh <tinyasr> --host`, then `gradle testDebugUnitTest`. `ScreensTest` draws the
   screens to `app/build/screens`.
 - Built against tinyasr commit c2e03f26442ab2e4b9e14c3919a85eede2f86d84.

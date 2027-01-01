@@ -78,7 +78,8 @@ fn record(source: Source, stop: &AtomicBool, sound: &mut impl FnMut(Vec<f32>)) -
     let start = Instant::now();
     let now = || start.elapsed().as_secs_f64();
     let mut mixer = Mixer::new(now());
-    let mut open = open_all(&devices, source)?;
+    let mut open = Vec::new();
+    follow(&devices, source, &mut open)?;
     let mut checked = Instant::now();
     let mut ending: Option<Instant> = None;
     loop {
@@ -90,23 +91,19 @@ fn record(source: Source, stop: &AtomicBool, sound: &mut impl FnMut(Vec<f32>)) -
         }
         std::thread::sleep(READ_EVERY);
 
-        let mut lost = false;
-        let blocks: Vec<Vec<f32>> = open.iter().map(|d| d.read().unwrap_or_else(|_| { lost = true; Vec::new() })).collect();
+        let had = open.len();
+        let mut blocks = Vec::new();
+        open.retain(|d: &Device| d.read().map(|b| blocks.push(b)).is_ok());
         let block = mixer.mix(now(), &blocks);
         if !block.is_empty() {
             sound(block);
         }
         // Headphones plugged in or out, or another device chosen.
-        if lost || checked.elapsed() >= Duration::from_secs(1) {
+        if open.len() < had || checked.elapsed() >= Duration::from_secs(1) {
             checked = Instant::now();
-            let ids = default_ids(&devices, source);
-            if lost || ids.iter().ne(open.iter().map(|d| &d.id)) {
-                open.clear();
-                match open_all(&devices, source) {
-                    Ok(new) => open = new,
-                    Err(e) if source == Source::Microphone => return Err(e),
-                    Err(_) => {} // nothing can play now: silence, until there is a device again
-                }
+            match follow(&devices, source, &mut open) {
+                Err(e) if source == Source::Microphone => return Err(e),
+                _ => {} // without a device nothing can play now: silence, until there is one again
             }
         }
     }
@@ -137,22 +134,23 @@ fn defaults(devices: &IMMDeviceEnumerator, source: Source) -> Result<Vec<(String
     Ok(found)
 }
 
-fn default_ids(devices: &IMMDeviceEnumerator, source: Source) -> Vec<String> {
-    defaults(devices, source).map(|d| d.into_iter().map(|d| d.0).collect()).unwrap_or_default()
-}
-
-fn open_all(devices: &IMMDeviceEnumerator, source: Source) -> Result<Vec<Device>> {
-    let mut open = Vec::new();
+/// Opens the devices that are the defaults now and closes the others. One that stays is not interrupted, even if another
+/// can't be opened. An error only if none is open.
+fn follow(devices: &IMMDeviceEnumerator, source: Source, open: &mut Vec<Device>) -> Result<()> {
+    let wanted = defaults(devices, source).inspect_err(|_| open.clear())?;
+    open.retain(|o| wanted.iter().any(|(id, _)| *id == o.id));
     let mut error = None;
-    for (id, device) in defaults(devices, source)? {
-        match Device::open(id, &device, source) {
-            Ok(d) => open.push(d),
-            Err(e) => error = Some(e),
+    for (id, device) in wanted {
+        if open.iter().all(|o| o.id != id) {
+            match Device::open(id, &device, source) {
+                Ok(d) => open.push(d),
+                Err(e) => error = Some(e),
+            }
         }
     }
     match error {
         Some(e) if open.is_empty() => Err(e),
-        _ => Ok(open),
+        _ => Ok(()),
     }
 }
 

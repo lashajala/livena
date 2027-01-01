@@ -138,8 +138,8 @@ fn main() {
         Some("typing") => {
             wait(1500);
             let into = typing::target();
-            println!("typed: {}", typing::type_text("გამარჯობა, როგორ ხარ? Hello 123. ", into));
-            println!("into another window: {}", typing::type_text("WRONG", into + 1));
+            println!("not typed: {:?}", typing::type_text("გამარჯობა, როგორ ხარ? Hello 123. ", into, || false));
+            println!("not typed into another window: {:?}", typing::type_text("WRONG", into + 1, || false));
             println!("copied: {:?}", clipboard::copy("ქართული"));
         }
         _ => println!("sound, keys or typing?"),

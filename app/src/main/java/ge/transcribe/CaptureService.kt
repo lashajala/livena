@@ -29,10 +29,14 @@ class CaptureService : Service(), Transcriber.Listener {
     private val main = Handler(Looper.getMainLooper())
     private val words by lazy { Lang.wrap(this) }
     private var projection: MediaProjection? = null
+    private val onProjectionStop = object : MediaProjection.Callback() {
+        override fun onStop() = stopSelf()   // the user, a locked screen or another recorder ended it
+    }
     private var transcriber: Transcriber? = null
     private var overlay: Overlay? = null
     @Volatile private var capturing = false
     private var clearing = false   // text recognized before Clear took effect is still arriving: ignore it
+    private var failed = false     // the card keeps the error, also if last words still arrive
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -46,6 +50,9 @@ class CaptureService : Service(), Transcriber.Listener {
 
         // Android wants the foreground service running before the projection is taken.
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        overlay?.remove()   // one that still shows an error
+        failed = false
+        clearing = false
         overlay = Overlay(this, onClear = ::clear, onStop = ::stopSelf).apply {
             status(words.getString(R.string.card_loading), Overlay.Mood.WAITING)
             show()
@@ -54,9 +61,7 @@ class CaptureService : Service(), Transcriber.Listener {
         try {
             val p = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, data)!!
             projection = p
-            p.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() = stopSelf()   // the user, a locked screen or another recorder ended it
-            }, main)
+            p.registerCallback(onProjectionStop, main)
             transcriber = Transcriber({ ModelFiles.open(this) }, false, this)
             startCapture(p)
         } catch (e: Exception) {
@@ -104,7 +109,7 @@ class CaptureService : Service(), Transcriber.Listener {
                     blockedFor = if (!heard && audio.activePlaybackConfigurations.isNotEmpty()) blockedFor + 1 else 0
                     if (blockedFor == BLOCKED_BLOCKS) {
                         val usages = audio.activePlaybackConfigurations.map { it.audioAttributes.usage }.distinct()
-                        main.post { overlay?.status(words.getString(R.string.card_silence, usages.joinToString()), Overlay.Mood.WAITING) }
+                        main.post { status(words.getString(R.string.card_silence, usages.joinToString()), Overlay.Mood.WAITING) }
                     }
                 }
             } finally {
@@ -117,33 +122,52 @@ class CaptureService : Service(), Transcriber.Listener {
 
     override fun onReady() { main.post { ready() } }
 
-    private fun ready() { overlay?.status(words.getString(R.string.card_ready), Overlay.Mood.READY) }
+    private fun status(message: String, mood: Overlay.Mood) { if (!failed) overlay?.status(message, mood) }
 
-    private fun clear() { clearing = true; ready(); transcriber?.clear() }
+    private fun ready() { status(words.getString(R.string.card_ready), Overlay.Mood.READY) }
+
+    private fun clear() { clearing = transcriber != null; ready(); transcriber?.clear() }
 
     override fun onCleared() { main.post { clearing = false } }
 
-    override fun onNoSpeech() { main.post { if (!clearing) overlay?.status(words.getString(R.string.card_no_speech), Overlay.Mood.READY) } }
+    override fun onNoSpeech() { main.post { if (!clearing) status(words.getString(R.string.card_no_speech), Overlay.Mood.READY) } }
 
     override fun onText(text: String, state: Transcriber.State) {
         main.post {
             if (clearing) return@post
             overlay?.text(text)
             when (state) {
-                Transcriber.State.LIVE -> overlay?.status(words.getString(R.string.listening), Overlay.Mood.LIVE)
-                Transcriber.State.IMPROVING -> overlay?.status(words.getString(R.string.card_improving), Overlay.Mood.LIVE)
-                Transcriber.State.FINAL -> overlay?.status(words.getString(R.string.card_done), Overlay.Mood.READY)
+                Transcriber.State.LIVE -> status(words.getString(R.string.listening), Overlay.Mood.LIVE)
+                Transcriber.State.IMPROVING -> status(words.getString(R.string.card_improving), Overlay.Mood.LIVE)
+                Transcriber.State.FINAL -> status(words.getString(R.string.card_done), Overlay.Mood.READY)
             }
         }
     }
 
     override fun onClosed() {}
 
-    override fun onError(message: String) { main.post { overlay?.status(words.getString(R.string.card_error, message), Overlay.Mood.WAITING) } }
+    /** Nothing is recorded after an error. Only the card stays, to tell what happened. */
+    override fun onError(message: String) {
+        main.post {
+            if (overlay == null) return@post   // stopped already
+            status(words.getString(R.string.card_error, message), Overlay.Mood.WAITING)
+            failed = true
+            endCapture()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            setRunning(false)
+        }
+    }
+
+    private fun endCapture() {
+        if (capturing) capturing = false else transcriber?.close()
+        transcriber = null
+        projection?.unregisterCallback(onProjectionStop)
+        projection?.stop()
+        projection = null
+    }
 
     override fun onDestroy() {
-        if (capturing) capturing = false else transcriber?.close()
-        projection?.stop()
+        endCapture()
         overlay?.remove()
         overlay = null
         setRunning(false)

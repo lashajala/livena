@@ -40,7 +40,11 @@ class VoiceKeyboard : InputMethodService(), Dictation.Listener {
         v.findViewById<View>(R.id.enter).setOnClickListener { enter() }
         val delete = v.findViewById<View>(R.id.delete)
         val again = object : Runnable {
-            override fun run() { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); delete.postDelayed(this, 60) }
+            override fun run() {
+                if (!isInputViewShown) return   // the keyboard closed with the finger still down
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                delete.postDelayed(this, 60)
+            }
         }
         delete.setOnClickListener { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
         delete.setOnLongClickListener { again.run(); true }
