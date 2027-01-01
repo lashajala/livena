@@ -10,7 +10,7 @@ Rust with [Tauri](https://tauri.app); no .NET. The speech model is inside `Liven
 - `src/hold.rs`: tells holding the key from a shortcut. `src/mix.rs`: joins devices and fills in silence.
 - `src/win`: recording (WASAPI), the keyboard, typing into other programs, the clipboard, the small windows.
 
-Build on Windows with Rust and Git Bash: `./get-model.sh`, `cargo build --release`, then `makensis -DVERSION=0.2.2
+Build on Windows with Rust and Git Bash: `./get-model.sh`, `cargo build --release`, then `makensis -DVERSION=0.2.3
 -DOUT=target\Livena-Setup.exe installer.nsi`. GitHub Actions does the same on every push, and `tests/desktop/try.ps1` then
 uses the app on a Windows desktop and takes pictures. `cargo test` also runs on Linux.
 

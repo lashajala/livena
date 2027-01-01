@@ -12,8 +12,8 @@ android {
         applicationId = "ge.transcribe"   // the first name; a new id would install as a second app
         minSdk = 29          // first Android with playback capture
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.6.2"
         // Phones are arm64. Build with -PwithX86 to add the emulator library.
         ndk { abiFilters += if (project.hasProperty("withX86")) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a") }
     }
