@@ -44,12 +44,24 @@
         android:layout_marginBottom="6dp"
         android:paddingHorizontal="12dp">
 
-        <ImageButton
-            android:id="@+id/back"
-            style="@style/Key"
-            android:layout_gravity="start|center_vertical"
-            android:contentDescription="@string/key_back"
-            android:src="@drawable/ic_keyboard" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="start|center_vertical">
+
+            <ImageButton
+                android:id="@+id/back"
+                style="@style/Key"
+                android:contentDescription="@string/key_back"
+                android:src="@drawable/ic_keyboard" />
+
+            <ImageButton
+                android:id="@+id/undo"
+                style="@style/Key"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/undo"
+                android:src="@drawable/ic_undo" />
+        </LinearLayout>
 
         <View
             android:id="@+id/mic_halo"

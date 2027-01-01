@@ -11,9 +11,11 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -327,6 +329,21 @@ class ScreensTest {
         c.get().findViewById<View>(R.id.language).performClick()
         c.recreate()
         assertEquals("Listen", tab(c.get())); assertEquals("Copy", copy())
+    }
+
+    /** Undo takes back phrase by phrase, and nothing that was changed by hand. */
+    @Test fun undoKey() {
+        val field = EditText(app).apply { setText("ok"); setSelection(2) }
+        val c = object : BaseInputConnection(field, true) { override fun getEditable() = field.editableText }
+        val typed = Typed()
+        fun text() = field.text.toString()
+        typed.type("გამარჯობა.", c); typed.type("როგორ ხარ?", c)
+        assertEquals("ok გამარჯობა. როგორ ხარ?", text())
+        typed.undo(c); assertEquals("ok გამარჯობა.", text())
+        typed.undo(c); assertEquals("ok", text()); assertEquals(false, typed.any)
+        typed.undo(c); assertEquals("ok", text())
+        typed.type("ერთი", c); typed.type("ორი", c); c.deleteSurroundingText(1, 0)
+        typed.undo(c); assertEquals("ok ერთი ორ", text()); assertEquals(false, typed.any)
     }
 
     @Test fun keyboardLanguage() {
